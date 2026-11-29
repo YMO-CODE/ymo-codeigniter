@@ -38,6 +38,78 @@ class Okm_import extends CI_Controller
         $this->_go($file, TRUE);
     }
 
+    /**
+     * Fill the Service advisor on imported job cards from the OkMechanic advisor name.
+     *   php index.php cli/okm_import advisors          preview
+     *   php index.php cli/okm_import advisors apply    save
+     * A name matches a Team account when it equals the account's full name or its first name
+     * (only if that first name belongs to one active account). Job cards that already have an
+     * advisor are left alone. Nothing is sent to anyone.
+     */
+    public function advisors($mode = '')
+    {
+        $apply = $mode === 'apply';
+        if (!$this->db->table_exists('crm_okm_archive')) {
+            echo "Nothing imported from OkMechanic yet.\n";
+            exit(1);
+        }
+        $full = $first = array();
+        foreach ($this->db->select('id, name')->where('is_active', 1)->get('admin_users')->result_array() as $a) {
+            $n = strtolower(trim(preg_replace('/\s+/', ' ', $a['name'])));
+            $full[$n] = (int) $a['id'];
+            $f = strtok($n, ' ');
+            $first[$f] = isset($first[$f]) ? 0 : (int) $a['id']; // 0 = ambiguous
+        }
+        $names = array();
+        foreach ($this->db->select('id, name')->get('admin_users')->result_array() as $a) {
+            $names[(int) $a['id']] = $a['name'];
+        }
+
+        $rows = $this->db->select('a.work_order_id, a.data')
+            ->from('crm_okm_archive a')
+            ->join('crm_work_orders w', 'w.id = a.work_order_id')
+            ->where('a.entity', 'work_order')->where('w.advisor_id IS NULL', NULL, FALSE)
+            ->get()->result_array();
+
+        $by = $skip = array();
+        $this->db->trans_begin();
+        foreach ($rows as $r) {
+            $d = json_decode($r['data'], TRUE);
+            $raw = trim((string) ($d['service_advisor'] ?? ''));
+            if ($raw === '') {
+                continue;
+            }
+            $k = strtolower(preg_replace('/\s+/', ' ', $raw));
+            $id = $full[$k] ?? ($first[$k] ?? ($first[strtok($k, ' ')] ?? 0));
+            if (!$id) {
+                $skip[$raw] = ($skip[$raw] ?? 0) + 1;
+                continue;
+            }
+            $this->db->where('id', (int) $r['work_order_id'])->update('crm_work_orders', array('advisor_id' => $id));
+            $label = $raw.' → '.$names[$id];
+            $by[$label] = ($by[$label] ?? 0) + 1;
+        }
+        if ($apply && $this->db->trans_status() !== FALSE) {
+            $this->db->trans_commit();
+        } else {
+            $this->db->trans_rollback();
+        }
+
+        echo ($apply ? 'LINKED' : 'PREVIEW (nothing saved)')."\n\nWill set Service advisor:\n";
+        arsort($by);
+        foreach ($by as $k => $n) {
+            printf("  %-45s %s job cards\n", $k, number_format($n));
+        }
+        echo "\nNo Team account (name stays in the activity note):\n";
+        arsort($skip);
+        foreach ($skip as $k => $n) {
+            printf("  %-45s %s job cards\n", $k, number_format($n));
+        }
+        if (!$apply) {
+            echo "\nRun \"cli/okm_import advisors apply\" to save.\n";
+        }
+    }
+
     protected function _go($file, $apply)
     {
         $name = $file !== '' ? basename($file) : 'okm-export.json.gz';
