@@ -98,15 +98,69 @@ class Okm_import extends CI_Controller
         echo ($apply ? 'LINKED' : 'PREVIEW (nothing saved)')."\n\nWill set Service advisor:\n";
         arsort($by);
         foreach ($by as $k => $n) {
-            printf("  %-45s %s job cards\n", $k, number_format($n));
+            printf("  %-45s %s work orders\n", $k, number_format($n));
         }
         echo "\nNo Team account (name stays in the activity note):\n";
         arsort($skip);
         foreach ($skip as $k => $n) {
-            printf("  %-45s %s job cards\n", $k, number_format($n));
+            printf("  %-45s %s work orders\n", $k, number_format($n));
         }
         if (!$apply) {
             echo "\nRun \"cli/okm_import advisors apply\" to save.\n";
+        }
+    }
+
+    /**
+     * Copy OkMechanic work order tags (PUNE G1, REPEAT, Online …) onto imported work orders that have none.
+     *   php index.php cli/okm_import tags          preview
+     *   php index.php cli/okm_import tags apply    save
+     */
+    public function tags($mode = '')
+    {
+        $apply = $mode === 'apply';
+        $this->load->model('crm_work_order_model');
+        if (!$this->crm_work_order_model->ensure_schema() || !$this->db->table_exists('crm_okm_archive')) {
+            echo "Nothing imported from OkMechanic yet.\n";
+            exit(1);
+        }
+        $rows = $this->db->select('a.work_order_id, a.data')
+            ->from('crm_okm_archive a')
+            ->join('crm_work_orders w', 'w.id = a.work_order_id')
+            ->where('a.entity', 'work_order')->where('w.tags', '')
+            ->get()->result_array();
+        $n = 0;
+        $count = array();
+        $this->db->trans_begin();
+        foreach ($rows as $r) {
+            $d = json_decode($r['data'], TRUE);
+            $titles = array();
+            foreach ((array) ($d['repair_tag_list'] ?? array()) as $t) {
+                if (trim((string) ($t['title'] ?? '')) !== '') {
+                    $titles[] = trim($t['title']);
+                }
+            }
+            $tags = Crm_work_order_model::join_tags(implode(',', $titles));
+            if ($tags === '') {
+                continue;
+            }
+            $this->db->where('id', (int) $r['work_order_id'])->update('crm_work_orders', array('tags' => $tags));
+            $n++;
+            foreach (Crm_work_order_model::split_tags($tags) as $t) {
+                $count[$t] = ($count[$t] ?? 0) + 1;
+            }
+        }
+        if ($apply && $this->db->trans_status() !== FALSE) {
+            $this->db->trans_commit();
+        } else {
+            $this->db->trans_rollback();
+        }
+        echo ($apply ? 'TAGGED' : 'PREVIEW (nothing saved)').": {$n} work orders\n\n";
+        arsort($count);
+        foreach ($count as $t => $c) {
+            printf("  %-30s %s\n", $t, number_format($c));
+        }
+        if (!$apply) {
+            echo "\nRun \"cli/okm_import tags apply\" to save.\n";
         }
     }
 

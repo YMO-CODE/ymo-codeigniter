@@ -41,7 +41,7 @@ $sum = function (array $ls, $k) { return array_sum(array_map(function ($l) use (
   </td>
   <td class="ro">
     <div class="t">ESTIMATE #<?= (int) $est['number']; ?></div>
-    <div>Job card <?= html_escape($wo['ro_number']); ?></div>
+    <div>Work order <?= html_escape($wo['ro_number']); ?></div>
     <div class="muted"><?= html_escape(date('d M Y, h:i A', strtotime($est['sent_at']))); ?></div>
   </td>
 </tr></table>

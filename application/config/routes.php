@@ -81,6 +81,9 @@ if (ymo_is_admin_host_request()) {
     $route['tech/api/jobs/(:num)/note'] = 'tech/api_note/$1';
     $route['tech/api/jobs/(:num)/photos'] = 'tech/api_photo/$1';
     $route['job-cards/(:num)'] = 'admin/work_orders/view/$1';
+    $route['work-orders'] = 'admin/work_orders/index';
+    $route['work-orders/new'] = 'admin/work_orders/create';
+    $route['work-orders/(:num)'] = 'admin/work_orders/view/$1';
     $route['bookings/(:num)/status']          = 'admin/bookings/update_status/$1';
     $route['bookings/(:num)/send-review']     = 'admin/bookings/send_review/$1';
     $route['bookings/(:num)/invoice']         = 'admin/bookings/create_invoice/$1';
@@ -292,6 +295,9 @@ if (ymo_is_admin_host_request()) {
     $route['admin/tech/api/jobs/(:num)/note'] = 'tech/api_note/$1';
     $route['admin/tech/api/jobs/(:num)/photos'] = 'tech/api_photo/$1';
     $route['admin/job-cards/(:num)'] = 'admin/work_orders/view/$1';
+    $route['admin/work-orders'] = 'admin/work_orders/index';
+    $route['admin/work-orders/new'] = 'admin/work_orders/create';
+    $route['admin/work-orders/(:num)'] = 'admin/work_orders/view/$1';
     $route['admin/bookings/(:num)/status']     = 'admin/bookings/update_status/$1';
     $route['admin/bookings/(:num)/send-review'] = 'admin/bookings/send_review/$1';
     $route['admin/bookings/(:num)/invoice'] = 'admin/bookings/create_invoice/$1';
@@ -603,6 +609,9 @@ if (ymo_is_admin_host_request()) {
     $route['admin/tech/api/jobs/(:num)/note'] = 'tech/api_note/$1';
     $route['admin/tech/api/jobs/(:num)/photos'] = 'tech/api_photo/$1';
     $route['admin/job-cards/(:num)'] = 'admin/work_orders/view/$1';
+    $route['admin/work-orders'] = 'admin/work_orders/index';
+    $route['admin/work-orders/new'] = 'admin/work_orders/create';
+    $route['admin/work-orders/(:num)'] = 'admin/work_orders/view/$1';
     $route['admin/bookings/(:num)/status'] = 'admin/bookings/update_status/$1';
     $route['admin/bookings/(:num)/send-review'] = 'admin/bookings/send_review/$1';
     $route['admin/bookings/(:num)/invoice'] = 'admin/bookings/create_invoice/$1';

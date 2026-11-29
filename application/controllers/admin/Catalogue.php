@@ -31,7 +31,7 @@ class Catalogue extends Admin_Controller
             $res = $this->crm_catalog_model->page($type, $q, $f, $per, ($page - 1) * $per);
         }
         $this->render('admin/catalogue/index', array(
-            'title'    => 'Catalogue',
+            'title'    => 'Items',
             'type'     => $type,
             'f'        => $f,
             'q'        => $q,

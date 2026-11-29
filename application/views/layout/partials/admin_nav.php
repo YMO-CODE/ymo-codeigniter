@@ -15,7 +15,7 @@ $groups = array();
 // Overview
 $g = array();
 if ($can('dashboard.view')) {
-    $g[] = $item('dashboard', 'today', 'Today', admin_nav_active('dashboard') || admin_nav_active('tasks'));
+    $g[] = $item('dashboard', 'home', 'Home', admin_nav_active('dashboard') || admin_nav_active('tasks'));
 } elseif ($crm && crm_can('tasks.view')) {
     $g[] = $item('tasks', 'task_alt', 'Follow-ups', admin_nav_active('tasks'));
 }
@@ -40,11 +40,11 @@ $groups['Sales'] = $g;
 $g = array();
 if ($can('bookings.view')) {
     $g[] = $item('bookings', 'event_note', 'Bookings', admin_nav_active('bookings'));
-    $g[] = $item('job-cards', 'assignment', 'Job cards', admin_nav_active('job-cards'));
+    $g[] = $item('job-cards', 'assignment', 'Work orders', admin_nav_active('job-cards'));
 }
 if ($crm && (crm_can('team.view') || crm_can('bookings.edit'))) { $g[] = $item('technicians', 'engineering', 'Technicians', admin_nav_active('technicians')); }
 if ($can('packages.view')) {
-    $g[] = $item('catalogue', 'inventory_2', 'Catalogue', admin_nav_active('catalogue'));
+    $g[] = $item('catalogue', 'inventory_2', 'Items', admin_nav_active('catalogue'));
     $g[] = $item('packages', 'build', 'Packages', admin_nav_active('packages'));
 }
 $groups['Workshop'] = $g;

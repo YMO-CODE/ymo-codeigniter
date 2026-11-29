@@ -90,7 +90,7 @@ $incl = set_value('tax_inclusive', isset($item['tax_inclusive']) ? (string) (int
                 </div>
             </div>
             <div class="col-md-8 small ymo-muted d-flex align-items-center">
-                Stock: <?= isset($item['stock']) ? rtrim(rtrim(number_format((float) $item['stock'], 2), '0'), '.') : '0'; ?>. It will move with purchases and job cards once those are built.
+                Stock: <?= isset($item['stock']) ? rtrim(rtrim(number_format((float) $item['stock'], 2), '0'), '.') : '0'; ?>. It will move with purchases and work orders once those are built.
                 <?php if (isset($item['okm_stock']) && $item['okm_stock'] !== NULL): ?>&nbsp;(OkMechanic showed <?= rtrim(rtrim(number_format((float) $item['okm_stock'], 2), '0'), '.'); ?>.)<?php endif; ?>
             </div>
             <?php endif; ?>

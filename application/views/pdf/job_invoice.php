@@ -51,7 +51,7 @@ $cancelled = $inv['status'] === 'cancelled';
       <table>
         <tr><td style="border:0;padding:1px 0" class="lbl">Invoice no.</td><td style="border:0;padding:1px 0"><strong><?= html_escape($inv['invoice_number']); ?></strong></td></tr>
         <tr><td style="border:0;padding:1px 0" class="lbl">Date</td><td style="border:0;padding:1px 0"><?= html_escape(date('d M Y', strtotime($inv['invoice_date']))); ?></td></tr>
-        <?php if ($ro !== ''): ?><tr><td style="border:0;padding:1px 0" class="lbl">Job card</td><td style="border:0;padding:1px 0"><?= html_escape($ro); ?></td></tr><?php endif; ?>
+        <?php if ($ro !== ''): ?><tr><td style="border:0;padding:1px 0" class="lbl">Work order</td><td style="border:0;padding:1px 0"><?= html_escape($ro); ?></td></tr><?php endif; ?>
         <tr><td style="border:0;padding:1px 0" class="lbl">Place of supply</td><td style="border:0;padding:1px 0"><?= html_escape(($seller['state'] ?? '').(!empty($seller['state_code']) ? ' ('.$seller['state_code'].')' : '')); ?></td></tr>
         <tr><td style="border:0;padding:1px 0" class="lbl">Reverse charge</td><td style="border:0;padding:1px 0">No</td></tr>
       </table>

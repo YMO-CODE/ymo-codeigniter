@@ -444,7 +444,7 @@ class Okm_importer
 
         $ro = trim((string) $d['repairorder_number']) ?: 'RO-OKM'.$okm_id;
         if ($this->db->where('ro_number', $ro)->count_all_results('crm_work_orders')) {
-            $this->_note($ro.' already exists in the CRM (a different job card): imported as '.$ro.'-OKM.');
+            $this->_note($ro.' already exists in the CRM (a different work order): imported as '.$ro.'-OKM.');
             $ro .= '-OKM';
         }
 
@@ -508,6 +508,7 @@ class Okm_importer
             'complaint'            => $complaint ? implode("\n", $complaint) : NULL,
             'instructions'         => trim((string) ($d['workshop_instruction'] ?? '')) ?: NULL,
             'notify_customer'      => 0,
+            'tags'                 => Crm_work_order_model::join_tags(implode(',', $tags)),
             'lpo_number'           => mb_substr(trim((string) ($ci['lpo_number'] ?? '')), 0, 40),
             'lpo_date'             => self::parse_date($ci['lpo_date'] ?? '', FALSE),
             'lpo_amount'           => trim((string) ($ci['lpo_amount'] ?? '')) !== '' ? $this->_money($ci['lpo_amount']) : NULL,

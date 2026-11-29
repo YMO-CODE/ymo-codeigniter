@@ -8,7 +8,7 @@ $url = function (array $set = array()) use ($type, $q) {
 };
 $money = function ($n) { return $n === NULL ? '' : '₹'.number_format((float) $n, 2); };
 ?>
-<p class="small ymo-muted mb-3">Everything brought over from OkMechanic that doesn't have its own screen here yet. Customers, cars, job cards, invoices and payments are already in their normal places; this is read-only.</p>
+<p class="small ymo-muted mb-3">Everything brought over from OkMechanic that doesn't have its own screen here yet. Customers, cars, work orders, invoices and payments are already in their normal places; this is read-only.</p>
 
 <div class="ymo-tabs mb-3" id="list">
     <?php foreach ($types as $k => $label): ?>
@@ -27,7 +27,7 @@ $money = function ($n) { return $n === NULL ? '' : '₹'.number_format((float) $
     <?php else: ?>
     <div class="table-responsive">
     <table class="ymo-table mb-0">
-        <thead><tr><th>No.</th><th>Details</th><th class="d-none d-md-table-cell">Status</th><th class="d-none d-md-table-cell">Date</th><th class="d-none d-md-table-cell">Job card</th><th class="text-end">Amount</th></tr></thead>
+        <thead><tr><th>No.</th><th>Details</th><th class="d-none d-md-table-cell">Status</th><th class="d-none d-md-table-cell">Date</th><th class="d-none d-md-table-cell">Work order</th><th class="text-end">Amount</th></tr></thead>
         <tbody>
         <?php foreach ($rows as $r): ?>
             <tr>

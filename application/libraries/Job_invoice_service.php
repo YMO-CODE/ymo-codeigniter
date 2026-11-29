@@ -48,7 +48,7 @@ class Job_invoice_service
         $m = $this->CI->crm_work_order_model;
         $b = $this->CI->crm_billing_model;
         if ($b->for_work_order($wo['id'])) {
-            return array(0, 'This job card already has an invoice. Cancel it first to raise a new one.');
+            return array(0, 'This work order already has an invoice. Cancel it first to raise a new one.');
         }
         $all = $m->lines($wo['id']);
         $waiting = array_filter($all, function ($l) { return $l['approval'] === 'pending'; });

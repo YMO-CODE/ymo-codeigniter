@@ -403,7 +403,7 @@ class Work_order_customer
             'priority'            => 1,
             'assignee_admin_id'   => $assignee,
             'created_by_admin_id' => NULL,
-            'notes'               => 'Tapped "Call me" on WhatsApp estimate #'.$est['number'].' ('.self::rupees($est['amount']).'). Job card: '.admin_url('job-cards/'.(int) $wo['id']),
+            'notes'               => 'Tapped "Call me" on WhatsApp estimate #'.$est['number'].' ('.self::rupees($est['amount']).'). Work order: '.admin_url('job-cards/'.(int) $wo['id']),
         ));
     }
 }

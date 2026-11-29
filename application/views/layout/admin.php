@@ -29,8 +29,9 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?= base_url('assets/css/ymo.css?v='.(int) @filemtime(FCPATH.'assets/css/ymo.css')); ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/admin-mobile.css?v='.(int) @filemtime(FCPATH.'assets/css/admin-mobile.css')); ?>">
 </head>
-<body class="ymo-admin-body">
+<body class="ymo-admin-body<?= !empty($fab) ? ' am-has-fab' : ''; ?>">
 <div class="ymo-admin-shell">
     <header class="ymo-admin-mobile-bar d-md-none">
         <button class="ymo-admin-menu-btn" type="button"
@@ -79,8 +80,13 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
         <?= $content; ?>
     </section>
 </div>
+<?php if (!empty($fab)): /* page's main "new" action as a floating button on phones: array(url, label, icon) */ ?>
+<a class="am-fab" href="<?= html_escape($fab[0]); ?>"><span class="mi" aria-hidden="true"><?= html_escape($fab[2] ?? 'add'); ?></span><?= html_escape($fab[1]); ?></a>
+<?php endif; ?>
+<?php $this->load->view('layout/partials/admin_bottom'); ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= base_url('assets/js/ymo.js?v='.(int) @filemtime(FCPATH.'assets/js/ymo.js')); ?>"></script>
+<script src="<?= base_url('assets/js/admin-mobile.js?v='.(int) @filemtime(FCPATH.'assets/js/admin-mobile.js')); ?>"></script>
 <script>
 /* Any form that uploads a file: the button turns into "Uploading…" with a spinner and can't be
    pressed again until the next page loads. Skipped when another handler cancelled the submit

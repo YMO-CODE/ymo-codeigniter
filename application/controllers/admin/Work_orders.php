@@ -38,14 +38,14 @@ class Work_orders extends Admin_Controller
             $res = $this->crm_work_order_model->page($tab, $ws, $q, $per, ($page - 1) * $per);
         }
         $this->render('admin/work_orders/index', array(
-            'title'     => 'Job cards',
+            'title'     => 'Work orders',
             'rows'      => $res['rows'],
             'tab'       => $tab,
             'ws'        => $ws,
             'q'         => $q,
             'counts'    => $this->crm_work_order_model->counts($ws),
             'workshops' => $workshops,
-            'pager'     => array('page' => $page, 'pages' => (int) ceil($res['total'] / $per), 'total' => $res['total'], 'per' => $per, 'param' => 'p', 'anchor' => 'list', 'path' => 'job-cards', 'noun' => 'job cards'),
+            'pager'     => array('page' => $page, 'pages' => (int) ceil($res['total'] / $per), 'total' => $res['total'], 'per' => $per, 'param' => 'p', 'anchor' => 'list', 'path' => 'job-cards', 'noun' => 'work orders'),
             'can_edit'  => crm_can('bookings.edit'),
         ));
     }
@@ -66,7 +66,7 @@ class Work_orders extends Admin_Controller
         if ($booking) {
             $open = $this->crm_work_order_model->find_open_for_booking($booking_id);
             if ($open) {
-                $this->flash('success', 'This booking already has job card '.$open['ro_number'].'.');
+                $this->flash('success', 'This booking already has work order '.$open['ro_number'].'.');
                 redirect(admin_url('job-cards/'.(int) $open['id']));
             }
         }
@@ -75,7 +75,7 @@ class Work_orders extends Admin_Controller
             return $this->_store($booking);
         }
         $this->render('admin/work_orders/create', array(
-            'title'     => 'New job card',
+            'title'     => 'New work order',
             'booking'   => $booking,
             'workshops' => ymo_review_workshops(),
             'admins'    => $this->admin_model->list_active(),
@@ -138,7 +138,7 @@ class Work_orders extends Admin_Controller
 
         $open = $this->crm_work_order_model->find_open_for_vehicle($vehicle_id);
         if ($open) {
-            $this->flash('warning', 'This car already has an open job card, '.$open['ro_number'].'.');
+            $this->flash('warning', 'This car already has an open work order, '.$open['ro_number'].'.');
             redirect(admin_url('job-cards/'.(int) $open['id']));
         }
 
@@ -158,7 +158,7 @@ class Work_orders extends Admin_Controller
             'expected_delivery_at' => $this->_datetime_or_null('expected_delivery_at'),
         ), (int) $this->admin['id']);
         if (!$id) {
-            $this->flash('error', 'Could not create the job card. Please try again.');
+            $this->flash('error', 'Could not create the work order. Please try again.');
             redirect($back);
         }
 
@@ -179,7 +179,7 @@ class Work_orders extends Admin_Controller
         }
         $this->audit->log('admin', $this->admin['id'], 'work_order.create', 'work_order', $id, array('booking_id' => $booking ? (int) $booking['id'] : NULL));
         $wo = $this->crm_work_order_model->find($id);
-        $this->flash('success', 'Job card '.$wo['ro_number'].' opened.');
+        $this->flash('success', 'Work order '.$wo['ro_number'].' opened.');
         redirect(admin_url('job-cards/'.$id));
     }
 
@@ -206,6 +206,8 @@ class Work_orders extends Admin_Controller
             'pay_accounts'=> $this->_billing('accounts'),
             'billing'     => $this->_billing('settings'),
             'workshops'   => ymo_review_workshops(),
+            'tag_list'    => $this->crm_work_order_model->tag_suggestions(),
+            'received'    => $this->crm_work_order_model->received($id),
             'can_edit'    => crm_can('bookings.edit'),
         ));
     }
@@ -234,13 +236,16 @@ class Work_orders extends Admin_Controller
             'lpo_amount'           => $this->input->post('lpo_amount') !== '' && $this->input->post('lpo_amount') !== NULL ? round((float) $this->input->post('lpo_amount'), 2) : NULL,
             'notify_customer'      => $this->input->post('notify_customer') ? 1 : 0,
         );
+        if ($this->input->post('tags') !== NULL) {
+            $d['tags'] = Crm_work_order_model::join_tags($this->input->post('tags'));
+        }
         if ($d['fuel_pct'] === NULL && $this->input->post('fuel_pct') === '0') {
             $d['fuel_pct'] = 0;
         }
         $changes = array();
-        $labels = array('workshop' => 'Workshop', 'odometer_km' => 'Odometer', 'fuel_pct' => 'Fuel', 'advisor_id' => 'Advisor', 'bay' => 'Bay', 'expected_delivery_at' => 'Expected delivery', 'complaint' => 'Complaint', 'instructions' => 'Workshop instructions', 'lpo_number' => 'LPO', 'notify_customer' => 'WhatsApp updates');
+        $labels = array('workshop' => 'Workshop', 'odometer_km' => 'Odometer', 'fuel_pct' => 'Fuel', 'advisor_id' => 'Advisor', 'bay' => 'Bay', 'expected_delivery_at' => 'Expected delivery', 'complaint' => 'Complaint', 'instructions' => 'Workshop instructions', 'lpo_number' => 'LPO', 'notify_customer' => 'WhatsApp updates', 'tags' => 'Tags');
         foreach ($labels as $k => $label) {
-            if ((string) $wo[$k] !== (string) $d[$k] && !($k === 'expected_delivery_at' && substr((string) $wo[$k], 0, 16) === substr((string) $d[$k], 0, 16))) {
+            if (array_key_exists($k, $d) && (string) ($wo[$k] ?? '') !== (string) $d[$k] && !($k === 'expected_delivery_at' && substr((string) $wo[$k], 0, 16) === substr((string) $d[$k], 0, 16))) {
                 $changes[] = $label;
             }
         }
@@ -273,7 +278,7 @@ class Work_orders extends Admin_Controller
         }
         $name = trim((string) $this->input->post('name')) ?: ($item['name'] ?? '');
         if ($name === '') {
-            $this->flash('error', 'Pick an item from the catalogue or type a name.');
+            $this->flash('error', 'Pick an item from the list or type a name.');
             redirect(admin_url('job-cards/'.$id).'#lines');
         }
         $rate = $this->input->post('rate');
@@ -549,7 +554,7 @@ class Work_orders extends Admin_Controller
         $this->_post_only();
         $wo = $this->_wo_or_404($id);
         if ($wo['status'] !== 'draft') {
-            $this->flash('error', 'Only a draft job card can be removed. Use Returned for a car that left without work.');
+            $this->flash('error', 'Only a draft work order can be removed. Use Returned for a car that left without work.');
             redirect(admin_url('job-cards/'.$id));
         }
         $this->crm_work_order_model->soft_delete($id);

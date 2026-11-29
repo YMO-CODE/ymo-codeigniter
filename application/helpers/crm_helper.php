@@ -960,3 +960,16 @@ if (!function_exists('crm_wa_source_label')) {
         return '';
     }
 }
+
+if (!function_exists('crm_inr')) {
+    /** Rupees in Indian grouping: 746270 → ₹7,46,270; paise shown only when not zero (or always with $paise = TRUE). */
+    function crm_inr($n, $paise = FALSE)
+    {
+        $neg = (float) $n < 0;
+        list($int, $dec) = explode('.', number_format(abs((float) $n), 2, '.', ''));
+        if (strlen($int) > 3) {
+            $int = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', substr($int, 0, -3)).','.substr($int, -3);
+        }
+        return ($neg ? '-' : '').'&#8377;'.$int.($paise || $dec !== '00' ? '.'.$dec : '');
+    }
+}

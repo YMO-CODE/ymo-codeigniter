@@ -15,7 +15,7 @@ foreach ($lines as $l) { if ($l['approval'] !== 'declined') { $by_type[$l['type'
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job card <?= html_escape($wo['ro_number']); ?> · <?= html_escape($wo['vehicle_number']); ?></title>
+<title>Work order <?= html_escape($wo['ro_number']); ?> · <?= html_escape($wo['vehicle_number']); ?></title>
 <style>
   @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; }
@@ -104,7 +104,7 @@ foreach ($lines as $l) { if ($l['approval'] !== 'declined') { $by_type[$l['type'
   <div class="box"><?= html_escape((string) $wo['instructions']); ?></div>
   <?php endif; ?>
 
-  <p class="muted" style="margin-top:10px">This job card is not a tax invoice. Any extra work found during service is done only after your approval.</p>
+  <p class="muted" style="margin-top:10px">This work order is not a tax invoice. Any extra work found during service is done only after your approval.</p>
 
   <div class="sign">
     <div>Customer signature</div>

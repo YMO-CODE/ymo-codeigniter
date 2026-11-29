@@ -216,6 +216,7 @@ class Crm_work_order_model extends CI_Model
             array(self::T_LINES, 'estimate_id', 'BIGINT UNSIGNED NULL AFTER `approval`'),
             array(self::T_LINES, 'approved_at', 'DATETIME NULL AFTER `estimate_id`'),
             array(self::T, 'notify_customer', 'TINYINT(1) NOT NULL DEFAULT 1 AFTER `instructions`'),
+            array(self::T, 'tags', "VARCHAR(255) NOT NULL DEFAULT '' AFTER `notify_customer`"),
             array(self::T_EVENTS, 'technician_id', 'INT UNSIGNED NULL AFTER `admin_id`'),
             array(self::T_EVENTS, 'client_uid', 'VARCHAR(40) NULL AFTER `detail`, ADD UNIQUE KEY `uq_woe_uid` (`client_uid`)'),
         );
@@ -233,14 +234,109 @@ class Crm_work_order_model extends CI_Model
     {
         $this->db->select('w.*, u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email,
                            v.variant AS vehicle_variant, v.vehicle_number, m.name AS vehicle_make,
-                           a.name AS advisor_name, b.reference AS booking_reference, b.status AS booking_status', FALSE)
+                           a.name AS advisor_name, cb.name AS created_by_name, b.reference AS booking_reference, b.status AS booking_status', FALSE)
             ->from(self::T.' w')
             ->join('users u', 'u.id = w.user_id', 'left')
             ->join('vehicles v', 'v.id = w.vehicle_id', 'left')
             ->join('vehicle_makes m', 'm.id = v.make_id', 'left')
             ->join('admin_users a', 'a.id = w.advisor_id', 'left')
+            ->join('admin_users cb', 'cb.id = w.created_by', 'left')
             ->join('bookings b', 'b.id = w.booking_id', 'left')
             ->where('w.deleted_at IS NULL', NULL, FALSE);
+    }
+
+    /** Invoice number, amount received and latest estimate for list rows (cards on phones). */
+    protected function _money_select()
+    {
+        if ($this->db->table_exists('crm_invoices')) {
+            $this->db->select("(SELECT i.invoice_number FROM crm_invoices i WHERE i.work_order_id = w.id AND i.status <> 'cancelled' ORDER BY i.id DESC LIMIT 1) AS invoice_number", FALSE);
+        } else {
+            $this->db->select("'' AS invoice_number", FALSE);
+        }
+        if ($this->db->table_exists('crm_payments')) {
+            $this->db->select('(SELECT COALESCE(SUM(p.amount),0) FROM crm_payments p WHERE p.work_order_id = w.id AND p.voided_at IS NULL) AS received', FALSE);
+        } else {
+            $this->db->select('0 AS received', FALSE);
+        }
+        $this->db->select("(SELECT CONCAT(e.number, ':', e.status) FROM ".self::T_EST." e WHERE e.work_order_id = w.id ORDER BY e.id DESC LIMIT 1) AS estimate_info", FALSE);
+    }
+
+    /**
+     * Money still to come in: billed = balances on open invoices; unbilled = work orders (not returned)
+     * with no invoice yet, less anything already paid against them.
+     */
+    public function money_snapshot($workshop = '')
+    {
+        $this->ensure_schema();
+        $out = array('billed' => 0.0, 'billed_n' => 0, 'unbilled' => 0.0, 'unbilled_n' => 0);
+        if (!$this->db->table_exists('crm_invoices') || !$this->db->table_exists('crm_payments')) {
+            return $out;
+        }
+        $ws = $workshop !== '' ? ' AND i.workshop = '.$this->db->escape($workshop) : '';
+        $r = $this->db->query("SELECT COALESCE(SUM(i.balance),0) s, COUNT(*) n FROM crm_invoices i WHERE i.status IN ('unpaid','partly_paid')".$ws)->row_array();
+        $out['billed'] = (float) $r['s'];
+        $out['billed_n'] = (int) $r['n'];
+        $ws = $workshop !== '' ? ' AND w.workshop = '.$this->db->escape($workshop) : '';
+        $r = $this->db->query("SELECT COALESCE(SUM(GREATEST(w.grand_total - COALESCE(p.paid,0), 0)),0) s, COUNT(*) n
+            FROM ".self::T." w
+            LEFT JOIN (SELECT work_order_id, SUM(amount) paid FROM crm_payments WHERE voided_at IS NULL GROUP BY work_order_id) p ON p.work_order_id = w.id
+            WHERE w.deleted_at IS NULL AND w.status <> 'returned' AND w.grand_total > 0
+              AND NOT EXISTS (SELECT 1 FROM crm_invoices i WHERE i.work_order_id = w.id AND i.status <> 'cancelled')".$ws)->row_array();
+        $out['unbilled'] = (float) $r['s'];
+        $out['unbilled_n'] = (int) $r['n'];
+        return $out;
+    }
+
+    /** A customer's work orders, newest first, with invoice number and amount received. */
+    public function for_user($user_id, $limit = 50)
+    {
+        if (!$this->ensure_schema()) {
+            return array();
+        }
+        $this->_base_select();
+        $this->_money_select();
+        return $this->db->where('w.user_id', (int) $user_id)->order_by('w.id', 'DESC')->limit((int) $limit)->get()->result_array();
+    }
+
+    /** Total received against a work order (all its payments, invoiced or advance). */
+    public function received($id)
+    {
+        if (!$this->db->table_exists('crm_payments')) {
+            return 0.0;
+        }
+        $r = $this->db->select('COALESCE(SUM(amount),0) s', FALSE)->where('work_order_id', (int) $id)->where('voided_at IS NULL', NULL, FALSE)->get('crm_payments')->row_array();
+        return (float) $r['s'];
+    }
+
+    /** Tags already used on work orders, most used first (suggestions when tagging). */
+    public function tag_suggestions($limit = 30)
+    {
+        $this->ensure_schema();
+        $count = array();
+        foreach ($this->db->select('tags')->where('tags <>', '')->order_by('id', 'DESC')->limit(3000)->get(self::T)->result_array() as $r) {
+            foreach (self::split_tags($r['tags']) as $t) {
+                $count[$t] = ($count[$t] ?? 0) + 1;
+            }
+        }
+        arsort($count);
+        return array_slice(array_keys($count), 0, $limit);
+    }
+
+    public static function split_tags($s)
+    {
+        $out = array();
+        foreach (preg_split('/\s*,\s*/', trim((string) $s)) as $t) {
+            $t = trim(preg_replace('/\s+/', ' ', $t));
+            if ($t !== '' && !in_array(mb_strtolower($t), array_map('mb_strtolower', $out), TRUE)) {
+                $out[] = mb_substr($t, 0, 30);
+            }
+        }
+        return array_slice($out, 0, 8);
+    }
+
+    public static function join_tags($s)
+    {
+        return mb_substr(implode(', ', self::split_tags($s)), 0, 255);
     }
 
     public function find($id)
@@ -292,7 +388,8 @@ class Crm_work_order_model extends CI_Model
                 $this->db->group_start()
                     ->like('w.ro_number', $q)
                     ->or_like('u.name', $q)
-                    ->or_like("REPLACE(v.vehicle_number, ' ', '')", $plate, 'both', FALSE);
+                    ->or_like("REPLACE(v.vehicle_number, ' ', '')", $plate, 'both', FALSE)
+                    ->or_like('w.tags', $q);
                 if (strlen($digits) >= 4) {
                     $this->db->or_like('u.mobile', $digits);
                 }
@@ -302,6 +399,7 @@ class Crm_work_order_model extends CI_Model
         $apply();
         $total = (int) $this->db->count_all_results();
         $apply();
+        $this->_money_select();
         $this->db->order_by('w.id', 'DESC');
         $rows = $this->db->limit((int) $limit, (int) $offset)->get()->result_array();
         return array('rows' => $rows, 'total' => $total);
@@ -395,7 +493,7 @@ class Crm_work_order_model extends CI_Model
             $d['ro_number'] = $this->next_ro_number();
             if ($this->db->insert(self::T, $d)) {
                 $id = (int) $this->db->insert_id();
-                $this->log($id, $admin_id, 'created', 'Job card '.$d['ro_number'].' opened');
+                $this->log($id, $admin_id, 'created', 'Work order '.$d['ro_number'].' opened');
                 return $id;
             }
             // Duplicate RO from a parallel save: try the next number.

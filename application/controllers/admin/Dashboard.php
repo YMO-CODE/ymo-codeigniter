@@ -14,7 +14,7 @@ class Dashboard extends Admin_Controller
         if ($this->db->table_exists('crm_permissions') && function_exists('crm_can')) {
             if (!crm_can('dashboard.view')) {
                 if (crm_can('bookings.view')) {
-                    redirect(admin_url('bookings'));
+                    redirect(admin_url('work-orders'));
                 }
                 show_error('You do not have permission to access this area.', 403, 'Forbidden');
             }
@@ -35,9 +35,28 @@ class Dashboard extends Admin_Controller
             $wa_balance = $this->crm_wa_balance->summary();
         }
 
+        // Role-aware blocks: workshop (bookings / work orders / money), sales (leads, calls), marketing.
+        $can = function ($p) { return !function_exists('crm_can') || crm_can($p); };
+        $workshop = NULL;
+        if ($can('bookings.view')) {
+            $this->load->model('crm_work_order_model');
+            if ($this->crm_work_order_model->ensure_schema()) {
+                $workshop = array(
+                    'counts' => $this->crm_work_order_model->counts(),
+                    'money'  => $this->crm_work_order_model->money_snapshot(),
+                    'today'  => $this->db->where('DATE(created_at)', date('Y-m-d'))->where('deleted_at IS NULL', NULL, FALSE)->count_all_results('crm_work_orders'),
+                    'due'    => $this->db->where('expected_delivery_at <', date('Y-m-d H:i:s'))->where_not_in('status', array('delivered', 'returned'))->where('deleted_at IS NULL', NULL, FALSE)->count_all_results('crm_work_orders'),
+                );
+            }
+        }
+
         $this->render('admin/dashboard', array(
             'wa_balance'     => $wa_balance,
-            'title'    => 'Today',
+            'workshop'       => $workshop,
+            'show_sales'     => function_exists('crm_can') && (crm_can('leads.view') || crm_can('tasks.view')),
+            'show_marketing' => function_exists('crm_can') && (crm_can('campaigns.view') || crm_can('settings.manage')),
+            'can'            => $can,
+            'title'    => 'Home',
             'summary'  => $summary,
             'who'      => $who,
             'can_book' => !function_exists('crm_can') || crm_can('bookings.edit'),

@@ -180,7 +180,7 @@ class Billing extends Admin_Controller
             }
             $this->audit->log('admin', $this->admin['id'], 'invoice.cancel', 'invoice', (int) $id, array('reason' => $reason));
             $this->job_invoice_service->store_pdf($this->crm_billing_model->find($id));
-            $this->flash('success', 'Invoice '.$inv['invoice_number'].' cancelled. Its number is not reused; payments stay with the job card for the next invoice.');
+            $this->flash('success', 'Invoice '.$inv['invoice_number'].' cancelled. Its number is not reused; payments stay with the work order for the next invoice.');
         }
         redirect(admin_url('invoices/'.(int) $id));
     }

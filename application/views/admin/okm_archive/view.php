@@ -49,7 +49,7 @@ $cols = array(
     <div class="small ymo-muted mt-1">
         <?= html_escape($r['title']); ?>
         <?= $r['doc_date'] ? ' · '.html_escape(date('d M Y', strtotime($r['doc_date']))) : ''; ?>
-        <?php if ($ro): ?> · Job card <a href="<?= admin_url('job-cards/'.(int) $ro['id']); ?>"><?= html_escape($ro['ro_number']); ?></a><?php endif; ?>
+        <?php if ($ro): ?> · Work order <a href="<?= admin_url('job-cards/'.(int) $ro['id']); ?>"><?= html_escape($ro['ro_number']); ?></a><?php endif; ?>
         <?php if ($user): ?> · Customer <?= html_escape($user['name']); ?> (<?= html_escape($user['mobile']); ?>)<?php endif; ?>
     </div>
     <div class="small ymo-muted">From OkMechanic (read-only)</div>

@@ -33,6 +33,36 @@ $show_email = $email !== '' && !ymo_is_placeholder_email($email);
 
 <div class="row g-3">
     <div class="col-lg-8">
+        <?php if (!empty($work_orders)):
+            $wos = Crm_work_order_model::STATUSES;
+            $spent = 0; $owed = 0;
+            foreach ($work_orders as $w) {
+                if ($w['status'] === 'returned') { continue; }
+                $spent += (float) $w['received'];
+                $owed += max(0, ($w['invoice_number'] ? round((float) $w['grand_total']) : (float) $w['grand_total']) - (float) $w['received']);
+            } ?>
+        <div class="ymo-card mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                <h6 class="mb-0">Work orders <span class="ymo-muted fw-normal">(<?= count($work_orders); ?>)</span></h6>
+                <span class="small">Paid <strong class="am-green"><?= crm_inr($spent); ?></strong><?php if ($owed > 0.5): ?> · Outstanding <strong class="am-red"><?= crm_inr($owed); ?></strong><?php endif; ?></span>
+            </div>
+            <table class="ymo-table mb-0"><thead><tr><th>Work order</th><th>Car</th><th>Status</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Due</th></tr></thead>
+            <tbody>
+            <?php foreach (array_slice($work_orders, 0, 30) as $w): $wdue = max(0, ($w['invoice_number'] ? round((float) $w['grand_total']) : (float) $w['grand_total']) - (float) $w['received']); ?>
+                <tr>
+                    <td class="small"><a class="fw-semibold" href="<?= admin_url('work-orders/'.(int) $w['id']); ?>"><?= html_escape($w['ro_number']); ?></a><?= $w['invoice_number'] ? ' <span class="ymo-muted">'.html_escape($w['invoice_number']).'</span>' : ''; ?></td>
+                    <td class="small"><?= html_escape($w['vehicle_number']); ?><?= $w['odometer_km'] !== NULL ? ' · '.number_format((int) $w['odometer_km']).' km' : ''; ?></td>
+                    <td class="small"><?= html_escape($wos[$w['status']] ?? $w['status']); ?></td>
+                    <td class="small"><?= html_escape(date('d M Y', strtotime($w['created_at']))); ?></td>
+                    <td class="small text-end"><?= crm_inr($w['grand_total']); ?></td>
+                    <td class="small text-end"><?= $w['status'] !== 'returned' && $wdue > 0.5 ? '<span class="am-red">'.crm_inr($wdue).'</span>' : '—'; ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody></table>
+            <?php if (count($work_orders) > 30): ?><p class="small mt-2 mb-0"><a href="<?= admin_url('work-orders?tab=all&q='.urlencode((string) ($contact['mobile'] ?? ''))); ?>">All <?= count($work_orders); ?> work orders</a></p><?php endif; ?>
+        </div>
+        <?php endif; ?>
+
         <div class="ymo-card mb-3">
             <h6 class="mb-2">Bookings</h6>
             <?php if (empty($bookings)): ?>

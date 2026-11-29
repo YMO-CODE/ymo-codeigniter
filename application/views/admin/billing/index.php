@@ -34,7 +34,7 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
 
 <div class="ymo-card p-0" id="list">
     <?php if (!$rows): ?>
-        <p class="small ymo-muted p-3 mb-0"><?= $q !== '' ? 'No invoice matches "'.html_escape($q).'".' : ($tab === 'collect' ? 'Nothing to collect. 🎉' : 'No invoices here yet. Raise one from a job card.'); ?></p>
+        <p class="small ymo-muted p-3 mb-0"><?= $q !== '' ? 'No invoice matches "'.html_escape($q).'".' : ($tab === 'collect' ? 'Nothing to collect. 🎉' : 'No invoices here yet. Raise one from a work order.'); ?></p>
     <?php else: ?>
     <div class="table-responsive">
     <table class="ymo-table mb-0">

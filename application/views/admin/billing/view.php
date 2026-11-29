@@ -15,7 +15,7 @@ $inter = $inv['gst_type'] === 'inter';
             <div><strong><?= html_escape($inv['bill_name']); ?></strong> · <?= html_escape($inv['bill_mobile']); ?><?= $inv['bill_gstin'] !== '' ? ' · GSTIN '.html_escape($inv['bill_gstin']) : ''; ?></div>
             <div class="small"><?= html_escape($inv['vehicle']); ?></div>
             <div class="small ymo-muted mt-1">Dated <?= html_escape(date('d M Y', strtotime($inv['invoice_date']))); ?> · <?= $inter ? 'IGST' : 'CGST + SGST'; ?>
-                <?php if ($wo): ?> · Job card <a href="<?= admin_url('job-cards/'.(int) $wo['id']); ?>"><?= html_escape($wo['ro_number']); ?></a><?php endif; ?>
+                <?php if ($wo): ?> · Work order <a href="<?= admin_url('job-cards/'.(int) $wo['id']); ?>"><?= html_escape($wo['ro_number']); ?></a><?php endif; ?>
                 <?php if ($inv['sent_at']): ?> · Sent on WhatsApp <?= html_escape(date('d M, H:i', strtotime($inv['sent_at']))); ?><?php endif; ?>
                 <?php if ((int) $inv['reminders']): ?> · <?= (int) $inv['reminders']; ?> reminder<?= $inv['reminders'] > 1 ? 's' : ''; ?>, last <?= html_escape(date('d M', strtotime($inv['last_reminder_at']))); ?><?php endif; ?>
             </div>
@@ -100,7 +100,7 @@ $inter = $inv['gst_type'] === 'inter';
     </div>
     <div class="ymo-card mb-3">
         <h3 class="h6">Cancel invoice</h3>
-        <p class="small ymo-muted">For a wrong invoice. The number is not reused; raise a new one from the job card after fixing it.</p>
+        <p class="small ymo-muted">For a wrong invoice. The number is not reused; raise a new one from the work order after fixing it.</p>
         <?= form_open(admin_url('invoices/'.(int) $inv['id'].'/cancel'), array('onsubmit' => "return confirm('Cancel invoice ".html_escape($inv['invoice_number'])."?');")); ?>
             <input class="form-control form-control-sm mb-2" name="reason" maxlength="200" placeholder="Reason, e.g. wrong part price" required>
             <button class="btn btn-sm btn-outline-danger">Cancel invoice</button>

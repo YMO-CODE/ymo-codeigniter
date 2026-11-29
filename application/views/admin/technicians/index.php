@@ -14,7 +14,7 @@ $langs = Crm_technician_model::LANGS;
 
 <div class="ymo-card p-0">
     <?php if (!$rows): ?>
-        <p class="small ymo-muted p-3 mb-0">No technicians yet. Add your mechanics so you can assign them on job cards.</p>
+        <p class="small ymo-muted p-3 mb-0">No technicians yet. Add your mechanics so you can assign them on work orders.</p>
     <?php else: ?>
     <div class="table-responsive">
     <table class="ymo-table mb-0">

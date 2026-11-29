@@ -1,4 +1,12 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
+/*
+ * Home, built per role:
+ *  - Workshop roles (bookings.view): money to collect, customer / car search, quick actions,
+ *    work orders by status, today's workshop.
+ *  - Sales roles (leads / tasks): calls to make and new leads.
+ *  - Owner / marketing (campaigns, reports, settings): WhatsApp spend, leads by stage, sources.
+ * Phone-first; on desktop the same blocks sit in two columns.
+ */
 $crm   = $summary['crm'] ?? NULL;
 $board = $summary['board'];
 $my    = $crm ? $crm['my_day'] : array('overdue' => array(), 'today' => array());
@@ -6,18 +14,22 @@ $calls = array_merge($my['overdue'], $my['today']);
 $car = function ($b) {
     return trim(($b['vehicle_make'] ?? '').' '.($b['vehicle_variant'] ?? '')).(!empty($b['vehicle_number']) ? ' · '.$b['vehicle_number'] : '');
 };
+$inr0 = function ($v) { return crm_inr($v); };
+$hour = (int) date('G');
+$first = trim(strtok((string) ($this->session->userdata('admin')['name'] ?? ''), ' '));
+$sales = !empty($show_sales) && $crm;
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <div class="small ymo-muted"><?= html_escape(date('l, d M Y')); ?></div>
+    <div>
+        <div class="am-hello">Good <?= $hour < 12 ? 'morning' : ($hour < 17 ? 'afternoon' : 'evening'); ?><?= $first !== '' ? ', '.html_escape($first) : ''; ?></div>
+        <div class="small ymo-muted"><?= html_escape(date('l, d M Y')); ?></div>
+    </div>
     <div class="d-flex gap-2">
-        <?php if ($crm): ?>
+        <?php if ($sales): ?>
         <div class="btn-group btn-group-sm">
             <a href="<?= admin_url('dashboard'); ?>" class="btn <?= $who === 'me' ? 'btn-primary' : 'btn-outline-secondary'; ?>">Mine</a>
             <a href="<?= admin_url('dashboard?who=all'); ?>" class="btn <?= $who === 'all' ? 'btn-primary' : 'btn-outline-secondary'; ?>">Everyone</a>
         </div>
-        <?php endif; ?>
-        <?php if ($can_book): ?>
-            <a href="<?= admin_url('bookings/new'); ?>" class="btn btn-primary btn-sm"><span class="mi mi-sm mi-leading">add</span>New booking</a>
         <?php endif; ?>
     </div>
 </div>
@@ -36,30 +48,94 @@ $car = function ($b) {
 </div>
 <?php endif; ?>
 
-<?php if ($crm): $sc = $crm['stage_counts']; ?>
-<div class="row g-2 mb-3">
+<?php if (!empty($workshop)): $wc = $workshop['counts']; $wm = $workshop['money']; ?>
+<!-- Workshop -->
+<div class="am-money mb-3">
+    <a href="<?= admin_url('invoices'); ?>">
+        <span class="mi am-corner am-t-green" aria-hidden="true">receipt_long</span>
+        <div class="am-k">To collect · billed</div>
+        <div class="am-v"><?= $inr0($wm['billed']); ?></div>
+        <div class="am-s"><?= (int) $wm['billed_n']; ?> invoice<?= $wm['billed_n'] == 1 ? '' : 's'; ?></div>
+    </a>
+    <a href="<?= admin_url('work-orders'); ?>">
+        <span class="mi am-corner am-t-blue" aria-hidden="true">assignment</span>
+        <div class="am-k">To collect · unbilled</div>
+        <div class="am-v"><?= $inr0($wm['unbilled']); ?></div>
+        <div class="am-s"><?= (int) $wm['unbilled_n']; ?> work order<?= $wm['unbilled_n'] == 1 ? '' : 's'; ?> without invoice</div>
+    </a>
+</div>
+
+<form class="am-search mb-3" method="get" action="<?= admin_url('work-orders'); ?>" role="search">
+    <input type="search" name="q" placeholder="Car number, customer, mobile or RO…" aria-label="Search work orders" autocomplete="off">
+    <?php if ($can('contacts.view')): ?><button type="submit" formaction="<?= admin_url('customers'); ?>" class="d-none d-sm-inline-block" style="background:#fff;border:1px solid #e3e6ea">Customer</button><?php endif; ?>
+    <button type="submit"><span class="mi mi-sm mi-leading" aria-hidden="true">search</span>Car</button>
+</form>
+
+<div class="am-quick mb-2">
+    <?php
+    $quick = array();
+    if ($can('bookings.edit')) {
+        $quick[] = array('work-orders/new', 'assignment_add', 'Work order', 'blue');
+        $quick[] = array('bookings/new', 'event_available', 'Booking', 'yellow');
+    }
+    $quick[] = array('work-orders?tab=ready', 'task_alt', 'Ready to deliver', 'teal');
+    $quick[] = array('invoices', 'receipt_long', 'Billings', 'purple');
+    $quick[] = array('payments', 'account_balance_wallet', 'Payments', 'green');
+    if ($can('contacts.view')) { $quick[] = array('customers', 'groups', 'Customers', 'red'); }
+    if ($can('packages.view')) { $quick[] = array('catalogue', 'inventory_2', 'Items', 'orange'); }
+    if ($can('bookings.edit')) { $quick[] = array('technicians', 'engineering', 'Technicians', 'indigo'); }
+    foreach ($quick as $qa): ?>
+        <a href="<?= admin_url($qa[0]); ?>"><span class="am-ico am-c-<?= $qa[3]; ?>"><span class="mi" aria-hidden="true"><?= $qa[1]; ?></span></span><?= html_escape($qa[2]); ?></a>
+    <?php endforeach; ?>
+</div>
+
+<div class="am-section-h">
+    <div><h2>Work orders</h2><small><?= (int) $workshop['today']; ?> opened today<?= $workshop['due'] ? ' · <span class="text-danger">'.(int) $workshop['due'].' past promised time</span>' : ''; ?></small></div>
+    <?php if ($can('bookings.edit')): ?><a class="btn btn-sm btn-primary d-none d-md-inline-flex" href="<?= admin_url('work-orders/new'); ?>"><span class="mi mi-sm mi-leading">add</span>Work order</a><?php endif; ?>
+</div>
+<div class="am-tiles mb-3">
     <?php
     $tiles = array(
-        array('Calls due', count($calls), admin_url('tasks'.($who === 'all' ? '?who=all' : '')), count($my['overdue']) ? count($my['overdue']).' overdue' : 'today', count($my['overdue']) ? 'text-danger' : ''),
-        array('New leads', (int) $crm['new_leads_count'], admin_url('leads?stage=new'), 'not contacted yet', ''),
-        array('In progress', (int) ($sc['contacted'] ?? 0) + (int) ($sc['quote_sent'] ?? 0), admin_url('leads'), (int) ($sc['quote_sent'] ?? 0).' quotes sent', ''),
-        array('Booked', (int) ($sc['booked'] ?? 0), admin_url('leads?stage=booked'), 'leads this month', 'text-success'),
+        'draft'       => array('radio_button_unchecked', 'Draft', 'grey'),
+        'in_progress' => array('hourglass_top', 'In progress', 'yellow'),
+        'on_hold'     => array('pause_circle', 'On hold', 'red'),
+        'ready'       => array('check_circle', 'Ready', 'blue'),
+        'returned'    => array('undo', 'Returned', 'purple'),
+        'delivered'   => array('task_alt', 'Delivered', 'green'),
     );
-    foreach ($tiles as $t): ?>
-    <div class="col-6 col-md-3">
-        <a href="<?= $t[2]; ?>" class="md-card-elevated d-block text-decoration-none h-100">
-            <p class="ymo-muted text-uppercase small mb-1"><?= $t[0]; ?></p>
-            <div class="h3 mb-0 <?= $t[4]; ?>"><?= (int) $t[1]; ?></div>
-            <small class="ymo-muted"><?= html_escape($t[3]); ?></small>
+    foreach ($tiles as $k => $t): ?>
+        <a class="am-tile" href="<?= admin_url('work-orders?tab='.$k); ?>">
+            <span class="mi am-big am-t-<?= $t[2]; ?>" aria-hidden="true"><?= $t[0]; ?></span>
+            <span><span class="am-tl d-block"><?= $t[1]; ?></span><span class="am-tv"><?= number_format((int) ($wc[$k] ?? 0)); ?></span></span>
         </a>
-    </div>
+    <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($sales): $sc = $crm['stage_counts']; ?>
+<!-- Sales -->
+<div class="am-section-h"><div><h2>Sales</h2><small><?= $who === 'all' ? 'Everyone' : 'Your'; ?> calls and leads</small></div>
+    <?php if ($can_book): ?><a href="<?= admin_url('bookings/new'); ?>" class="btn btn-sm btn-outline-primary"><span class="mi mi-sm mi-leading">add</span>Booking</a><?php endif; ?></div>
+<div class="am-tiles am-tiles-4 mb-3">
+    <?php
+    $st = array(
+        array('call', 'Calls due', count($calls), admin_url('tasks'.($who === 'all' ? '?who=all' : '')), count($my['overdue']) ? count($my['overdue']).' overdue' : 'today', count($my['overdue']) ? 'red' : 'blue', count($my['overdue']) > 0),
+        array('fiber_new', 'New leads', (int) $crm['new_leads_count'], admin_url('leads?stage=new'), 'not contacted yet', 'orange', FALSE),
+        array('sync', 'In progress', (int) ($sc['contacted'] ?? 0) + (int) ($sc['quote_sent'] ?? 0), admin_url('leads'), (int) ($sc['quote_sent'] ?? 0).' quotes sent', 'purple', FALSE),
+        array('event_available', 'Booked', (int) ($sc['booked'] ?? 0), admin_url('leads?stage=booked'), 'this month', 'green', FALSE),
+    );
+    foreach ($st as $t): ?>
+        <a class="am-tile<?= $t[6] ? ' am-alert' : ''; ?>" href="<?= $t[3]; ?>">
+            <span class="am-ico am-ico-sm am-c-<?= $t[5]; ?>"><span class="mi" aria-hidden="true"><?= $t[0]; ?></span></span>
+            <span><span class="am-tl d-block"><?= $t[1]; ?></span><span class="am-tv"><?= (int) $t[2]; ?></span><span class="am-ts d-block"><?= html_escape($t[4]); ?></span></span>
+        </a>
     <?php endforeach; ?>
 </div>
 <?php endif; ?>
 
 <div class="row g-3">
     <div class="col-lg-7">
-        <?php if ($crm): ?>
+        <?php if ($sales): ?>
         <div class="ymo-card p-0 mb-3">
             <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
                 <strong class="small text-uppercase ymo-muted"><span class="mi mi-sm mi-leading">call</span>Calls to make</strong>
@@ -119,6 +195,7 @@ $car = function ($b) {
         </div>
         <?php endif; ?>
 
+        <?php if (!empty($workshop)): ?>
         <div class="ymo-card p-0 mb-3">
             <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
                 <strong class="small text-uppercase ymo-muted"><span class="mi mi-sm mi-leading">garage</span>Workshop today</strong>
@@ -146,9 +223,11 @@ $car = function ($b) {
             <?php endforeach; ?>
             <?php if (!$any): ?><p class="small ymo-muted px-3 py-3 mb-0">No cars due today.</p><?php endif; ?>
         </div>
+        <?php endif; ?>
     </div>
 
     <div class="col-lg-5">
+        <?php if (!empty($show_marketing)): ?>
         <?php if (!empty($wa_balance)): $wb = $wa_balance; $inr = function ($v) { return '₹'.number_format((float) $v, 2); }; ?>
         <div class="ymo-card mb-3 ymo-wa-balance">
             <div class="d-flex justify-content-between align-items-start mb-1">
@@ -209,7 +288,9 @@ $car = function ($b) {
         </div>
         <?php endif; ?>
         <?php endif; ?>
+        <?php endif; ?>
 
+        <?php if (!empty($workshop)): ?>
         <div class="ymo-card">
             <p class="ymo-muted text-uppercase small mb-2">Bookings</p>
             <div class="d-flex justify-content-between small py-1 border-bottom"><span>Created today</span><strong><?= (int) $summary['today']; ?></strong></div>
@@ -218,5 +299,7 @@ $car = function ($b) {
             <div class="d-flex justify-content-between small py-1 border-bottom"><span>Completed, last 30 days</span><strong class="text-success"><?= (int) $summary['completed_30d']; ?></strong></div>
             <div class="d-flex justify-content-between small py-1"><span>Service reminders this week</span><strong><?= (int) $summary['reminders_week']; ?></strong></div>
         </div>
+    </div>
+        <?php endif; ?>
     </div>
 </div>

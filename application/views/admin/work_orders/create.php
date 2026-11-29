@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 100 => 'Full');
 ?>
-<a href="<?= $booking ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All job cards'; ?></a>
+<a href="<?= $booking ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All work orders'; ?></a>
 
 <div class="row g-3 mt-1">
 <div class="col-lg-8">
@@ -96,17 +96,17 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
             <textarea class="form-control" name="complaint" rows="3" maxlength="3000" placeholder="e.g. Brake noise, AC not cooling, general service"><?= $booking ? html_escape((string) $booking['remarks']) : ''; ?></textarea>
         </div>
     </div>
-    <button class="btn btn-primary"><span class="mi mi-sm mi-leading">assignment_add</span>Open job card</button>
+    <button class="btn btn-primary"><span class="mi mi-sm mi-leading">assignment_add</span>Open work order</button>
 <?= form_close(); ?>
 </div>
 <div class="col-lg-4">
     <div class="ymo-card">
         <h6 class="mb-1">How this works</h6>
         <ul class="small ymo-muted mb-0 ps-3">
-            <li>The job card gets the next RO number and opens as a Draft.</li>
-            <li>Add services and parts from the Catalogue on the next screen.</li>
+            <li>The work order gets the next RO number and opens as a Draft.</li>
+            <li>Add services and spare parts from Items on the next screen.</li>
             <li>Existing customers are matched by mobile; new ones get an account, like bookings.</li>
-            <li>A job card from a booking moves the booking along: In progress when work starts, Completed when delivered.</li>
+            <li>A work order from a booking moves the booking along: In progress when work starts, Completed when delivered.</li>
         </ul>
     </div>
 </div>

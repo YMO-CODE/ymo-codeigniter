@@ -63,13 +63,17 @@ class Contacts extends Crm_Controller
         $contact = $this->crm_contact_model->find_detailed($id);
         if (!$contact) { show_404(); }
 
-        $bookings = $vehicles = array();
+        $bookings = $vehicles = $work_orders = array();
         $user = NULL;
         if (!empty($contact['user_id'])) {
             $this->load->model('vehicle_model');
             $user     = $this->user_model->find((int) $contact['user_id']);
             $bookings = $this->booking_model->for_user((int) $contact['user_id'], 20, 0);
             $vehicles = $this->vehicle_model->for_user((int) $contact['user_id']);
+            if (crm_can('bookings.view')) {
+                $this->load->model('crm_work_order_model');
+                $work_orders = $this->crm_work_order_model->for_user((int) $contact['user_id'], 100);
+            }
         }
         $this->load->model(array('crm_lead_model', 'crm_wa_message_model'));
         $leads = $this->crm_lead_model->for_mobile($contact['mobile'], 20);
@@ -95,6 +99,7 @@ class Contacts extends Crm_Controller
             'user'     => $user,
             'tags'     => $this->crm_tag_model->for_contact($id),
             'bookings' => $bookings,
+            'work_orders' => $work_orders,
             'vehicles' => $vehicles,
             'leads'    => $leads,
             'wa'       => $wa,
