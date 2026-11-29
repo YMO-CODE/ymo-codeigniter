@@ -34,7 +34,7 @@ $sales = !empty($show_sales) && $crm;
     </div>
 </div>
 
-<?php if ($crm && !empty($crm['alerts'])): ?>
+<?php if ($crm && !empty($crm['alerts']) && ($sales || !empty($show_marketing))): ?>
 <div class="ymo-alerts mb-3" role="status">
     <?php foreach ($crm['alerts'] as $al): ?>
         <div class="ymo-alert ymo-alert-<?= html_escape($al['level']); ?>">
@@ -76,14 +76,14 @@ $sales = !empty($show_sales) && $crm;
     $quick = array();
     if ($can('bookings.edit')) {
         $quick[] = array('work-orders/new', 'assignment_add', 'Work order', 'blue');
-        $quick[] = array('bookings/new', 'event_available', 'Booking', 'yellow');
+        if ($can('bookings.manage')) { $quick[] = array('bookings/new', 'event_available', 'Booking', 'yellow'); }
     }
     $quick[] = array('work-orders?tab=ready', 'task_alt', 'Ready to deliver', 'teal');
     $quick[] = array('invoices', 'receipt_long', 'Billings', 'purple');
     $quick[] = array('payments', 'account_balance_wallet', 'Payments', 'green');
     if ($can('contacts.view')) { $quick[] = array('customers', 'groups', 'Customers', 'red'); }
-    if ($can('packages.view')) { $quick[] = array('catalogue', 'inventory_2', 'Items', 'orange'); }
-    if ($can('bookings.edit')) { $quick[] = array('technicians', 'engineering', 'Technicians', 'indigo'); }
+    if ($can('catalogue.view')) { $quick[] = array('catalogue', 'inventory_2', 'Items', 'orange'); }
+    if ($can('technicians.manage')) { $quick[] = array('technicians', 'engineering', 'Technicians', 'indigo'); }
     foreach ($quick as $qa): ?>
         <a href="<?= admin_url($qa[0]); ?>"><span class="am-ico am-c-<?= $qa[3]; ?>"><span class="mi" aria-hidden="true"><?= $qa[1]; ?></span></span><?= html_escape($qa[2]); ?></a>
     <?php endforeach; ?>
@@ -115,7 +115,7 @@ $sales = !empty($show_sales) && $crm;
 <?php if ($sales): $sc = $crm['stage_counts']; ?>
 <!-- Sales -->
 <div class="am-section-h"><div><h2>Sales</h2><small><?= $who === 'all' ? 'Everyone' : 'Your'; ?> calls and leads</small></div>
-    <?php if ($can_book): ?><a href="<?= admin_url('bookings/new'); ?>" class="btn btn-sm btn-outline-primary"><span class="mi mi-sm mi-leading">add</span>Booking</a><?php endif; ?></div>
+    <?php if ($can_book && $can('bookings.manage')): ?><a href="<?= admin_url('bookings/new'); ?>" class="btn btn-sm btn-outline-primary"><span class="mi mi-sm mi-leading">add</span>Booking</a><?php endif; ?></div>
 <div class="am-tiles am-tiles-4 mb-3">
     <?php
     $st = array(
@@ -195,7 +195,7 @@ $sales = !empty($show_sales) && $crm;
         </div>
         <?php endif; ?>
 
-        <?php if (!empty($workshop)): ?>
+        <?php if (!empty($workshop) && $can('bookings.manage')): ?>
         <div class="ymo-card p-0 mb-3">
             <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
                 <strong class="small text-uppercase ymo-muted"><span class="mi mi-sm mi-leading">garage</span>Workshop today</strong>
@@ -290,7 +290,7 @@ $sales = !empty($show_sales) && $crm;
         <?php endif; ?>
         <?php endif; ?>
 
-        <?php if (!empty($workshop)): ?>
+        <?php if (!empty($workshop) && $can('bookings.manage')): ?>
         <div class="ymo-card">
             <p class="ymo-muted text-uppercase small mb-2">Bookings</p>
             <div class="d-flex justify-content-between small py-1 border-bottom"><span>Created today</span><strong><?= (int) $summary['today']; ?></strong></div>

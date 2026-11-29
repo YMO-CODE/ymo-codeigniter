@@ -38,15 +38,11 @@ $groups['Sales'] = $g;
 
 // Workshop: the work itself, and what it is built from
 $g = array();
-if ($can('bookings.view')) {
-    $g[] = $item('bookings', 'event_note', 'Bookings', admin_nav_active('bookings'));
-    $g[] = $item('job-cards', 'assignment', 'Work orders', admin_nav_active('job-cards'));
-}
-if ($crm && (crm_can('team.view') || crm_can('bookings.edit'))) { $g[] = $item('technicians', 'engineering', 'Technicians', admin_nav_active('technicians')); }
-if ($can('packages.view')) {
-    $g[] = $item('catalogue', 'inventory_2', 'Items', admin_nav_active('catalogue'));
-    $g[] = $item('packages', 'build', 'Packages', admin_nav_active('packages'));
-}
+if ($can('bookings.view') && $can('bookings.manage')) { $g[] = $item('bookings', 'event_note', 'Bookings', admin_nav_active('bookings')); }
+if ($can('bookings.view')) { $g[] = $item('job-cards', 'assignment', 'Work orders', admin_nav_active('job-cards') || admin_nav_active('work-orders')); }
+if ($crm && crm_can('technicians.manage')) { $g[] = $item('technicians', 'engineering', 'Technicians', admin_nav_active('technicians')); }
+if ($can('catalogue.view')) { $g[] = $item('catalogue', 'inventory_2', 'Items', admin_nav_active('catalogue')); }
+if ($can('packages.view')) { $g[] = $item('packages', 'build', 'Packages', admin_nav_active('packages')); }
 $groups['Workshop'] = $g;
 
 // Money: what customers owe us and what came in

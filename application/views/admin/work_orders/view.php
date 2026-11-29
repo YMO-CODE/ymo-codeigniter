@@ -52,7 +52,7 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
                 <h2 class="h4 mb-0"><?= html_escape($wo['ro_number']); ?></h2>
                 <span class="badge <?= $badge[$wo['status']]; ?>"><?= $S[$wo['status']]; ?></span>
                 <?php if ($wsname !== ''): ?><span class="badge bg-light text-dark border"><?= html_escape($wsname); ?></span><?php endif; ?>
-                <?php if (!empty($wo['booking_id'])): ?><a class="badge bg-light text-dark border text-decoration-none" href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php endif; ?>
+                <?php if (!empty($wo['booking_id'])): ?><?php if (crm_can('bookings.manage')): ?><a class="badge bg-light text-dark border text-decoration-none" href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php else: ?><span class="badge bg-light text-dark border">Booking <?= html_escape($wo['booking_reference']); ?></span><?php endif; ?><?php endif; ?>
             </div>
             <div class="mt-2">
                 <strong><?= html_escape($wo['customer_name']); ?></strong>
@@ -426,7 +426,7 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
                         <?php foreach ($tech_list as $a): ?>
                             <label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="technicians[]" value="<?= (int) $a['id']; ?>" <?= in_array((int) $a['id'], $tech_ids, TRUE) ? 'checked' : ''; ?>> <span class="form-check-label"><?= html_escape($a['name']); ?><?php if ($a['workshop'] !== '' && isset($workshops[$a['workshop']])): ?> <span class="ymo-muted">· <?= html_escape($workshops[$a['workshop']]['label']); ?></span><?php endif; ?></span></label>
                         <?php endforeach; ?>
-                        <?php if (!$tech_list): ?><span class="small ymo-muted">No technicians yet. <a href="<?= admin_url('technicians'); ?>">Add them</a> so they can use the phone screen.</span><?php endif; ?>
+                        <?php if (!$tech_list): ?><span class="small ymo-muted">No technicians yet.<?php if (crm_can('technicians.manage')): ?> <a href="<?= admin_url('technicians'); ?>">Add them</a> so they can use the phone screen.<?php endif; ?></span><?php endif; ?>
                     </div></div>
                 <div class="col-12"><label class="small ymo-muted">Expected delivery</label><input class="form-control form-control-sm" type="datetime-local" name="expected_delivery_at" value="<?= $wo['expected_delivery_at'] ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
                 <div class="col-12"><label class="small ymo-muted">Customer complaint</label><textarea class="form-control form-control-sm" name="complaint" rows="2" maxlength="3000"><?= html_escape((string) $wo['complaint']); ?></textarea></div>

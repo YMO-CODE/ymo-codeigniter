@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 100 => 'Full');
 ?>
-<a href="<?= $booking ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All work orders'; ?></a>
+<a href="<?= $booking && crm_can('bookings.manage') ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All work orders'; ?></a>
 
 <div class="row g-3 mt-1">
 <div class="col-lg-8">

@@ -1,6 +1,9 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+/** Bump when permission keys are added, so signed-in users pick them up without signing out. */
+defined('CRM_PERMS_VER') OR define('CRM_PERMS_VER', 2);
+
 if (!function_exists('crm_refresh_permissions')) {
     /**
      * Load CRM permission keys into session admin payload (once per session flag).
@@ -24,6 +27,7 @@ if (!function_exists('crm_refresh_permissions')) {
         $keys = $ci->crm_rbac_model->permission_keys_for_admin($admin);
         $admin['crm_permissions'] = $keys;
         $admin['crm_perms_loaded'] = 1;
+        $admin['crm_perms_ver'] = CRM_PERMS_VER;
         $slug = $ci->crm_rbac_model->crm_role_slug_for_admin($admin);
         if ($slug) {
             $admin['crm_role_slug'] = $slug;
@@ -46,7 +50,10 @@ if (!function_exists('crm_can')) {
         if (empty($admin['id'])) {
             return FALSE;
         }
-        if (empty($admin['crm_perms_loaded'])) {
+        // Reload when never loaded, or loaded before new permission keys were added (version bump).
+        if (empty($admin['crm_perms_loaded']) || (int) ($admin['crm_perms_ver'] ?? 0) !== CRM_PERMS_VER) {
+            $admin['crm_perms_loaded'] = 0;
+            $ci->session->set_userdata('admin', $admin);
             crm_refresh_permissions();
             $admin = $ci->session->userdata('admin');
         }

@@ -17,12 +17,12 @@ class Technicians extends Admin_Controller
 
     protected function _perm_view()
     {
-        $this->require_perm(crm_can('team.view') ? 'team.view' : 'bookings.edit');
+        $this->require_perm('technicians.manage');
     }
 
     protected function _perm_edit()
     {
-        $this->require_perm(crm_can('team.manage') ? 'team.manage' : 'bookings.edit');
+        $this->require_perm('technicians.manage');
     }
 
     public function index()
@@ -34,7 +34,7 @@ class Technicians extends Admin_Controller
             'sessions'  => $this->crm_technician_model->active_session_counts(),
             'workshops' => ymo_review_workshops(),
             'tech_url'  => admin_url('tech'),
-            'can_edit'  => crm_can('team.manage') || crm_can('bookings.edit'),
+            'can_edit'  => crm_can('technicians.manage'),
         ));
     }
 

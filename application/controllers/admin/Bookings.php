@@ -18,6 +18,7 @@ class Bookings extends Admin_Controller
     public function index()
     {
         $this->require_perm('bookings.view');
+        $this->require_perm('bookings.manage');
         $perPage = (int) $this->config->item('admin_per_page');
         $page    = max(1, (int) $this->input->get('page'));
         $offset  = ($page - 1) * $perPage;
@@ -51,6 +52,7 @@ class Bookings extends Admin_Controller
     public function create()
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         $this->load->model(array('vehicle_model', 'user_model'));
         $this->load->library('crm_booking_service');
 
@@ -197,6 +199,7 @@ class Bookings extends Admin_Controller
     public function view($id)
     {
         $this->require_perm('bookings.view');
+        $this->require_perm('bookings.manage');
         $booking = $this->booking_model->find_detailed($id);
         if (!$booking) { show_404(); }
 
@@ -223,6 +226,7 @@ class Bookings extends Admin_Controller
     public function update_status($id)
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         $booking = $this->booking_model->find($id);
         if (!$booking) { show_404(); }
 
@@ -247,6 +251,7 @@ class Bookings extends Admin_Controller
     public function send_review($id)
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         $booking = $this->booking_model->find_detailed($id);
         if (!$booking) { show_404(); }
 
@@ -271,6 +276,7 @@ class Bookings extends Admin_Controller
     public function create_invoice($id)
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         if ($this->input->method() !== 'post') { show_error('Method not allowed', 405); }
 
         $booking = $this->_booking_for_invoice($id);
@@ -300,6 +306,7 @@ class Bookings extends Admin_Controller
     public function edit_invoice($booking_id, $invoice_id)
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         $booking = $this->_booking_for_invoice($booking_id);
         if (!$booking) { return; }
 
@@ -322,6 +329,7 @@ class Bookings extends Admin_Controller
     public function download_invoice($booking_id, $invoice_id)
     {
         $this->require_perm('bookings.view');
+        $this->require_perm('bookings.manage');
         $invoice = $this->booking_invoice_model->find_detailed($invoice_id);
         if (!$invoice || (int) $invoice['booking_id'] !== (int) $booking_id) {
             show_404();
@@ -341,6 +349,7 @@ class Bookings extends Admin_Controller
     public function whatsapp_update($id)
     {
         $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
         if ($this->input->method() !== 'post') { show_error('Method not allowed', 405); }
         $back = admin_url('bookings/'.$id).'#wa-updates';
 
@@ -470,6 +479,7 @@ class Bookings extends Admin_Controller
     public function whatsapp_media($booking_id, $message_id)
     {
         $this->require_perm('bookings.view');
+        $this->require_perm('bookings.manage');
         $this->load->model('crm_wa_message_model');
         $msg = $this->crm_wa_message_model->find($message_id);
         if (!$msg || $msg['context_type'] !== 'booking' || (int) $msg['context_id'] !== (int) $booking_id || empty($msg['media_path'])) {

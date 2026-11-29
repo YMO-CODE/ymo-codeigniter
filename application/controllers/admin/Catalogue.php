@@ -16,7 +16,7 @@ class Catalogue extends Admin_Controller
 
     public function index()
     {
-        $this->require_perm('packages.view');
+        $this->require_perm('catalogue.view');
         $type = $this->input->get('type') === 'part' ? 'part' : 'service';
         $f = (string) $this->input->get('f');
         if (!in_array($f, array('', 'no_price', 'hidden'), TRUE)) {
@@ -38,13 +38,13 @@ class Catalogue extends Admin_Controller
             'rows'     => $res['rows'],
             'counts'   => $this->crm_catalog_model->counts(),
             'pager'    => array('page' => $page, 'pages' => (int) ceil($res['total'] / $per), 'total' => $res['total'], 'per' => $per, 'param' => 'p', 'anchor' => 'items', 'path' => 'catalogue', 'noun' => $type === 'part' ? 'parts' : 'services'),
-            'can_edit' => crm_can('packages.edit'),
+            'can_edit' => crm_can('catalogue.edit'),
         ));
     }
 
     public function create()
     {
-        $this->require_perm('packages.edit');
+        $this->require_perm('catalogue.edit');
         $type = $this->input->get_post('type') === 'part' ? 'part' : 'service';
         if ($this->input->method() === 'post' && $this->_validate()) {
             $d = $this->_collect();
@@ -58,7 +58,7 @@ class Catalogue extends Admin_Controller
 
     public function edit($id)
     {
-        $this->require_perm('packages.edit');
+        $this->require_perm('catalogue.edit');
         $item = $this->crm_catalog_model->find($id);
         if (!$item) {
             show_404();
@@ -75,7 +75,7 @@ class Catalogue extends Admin_Controller
     /** POST catalogue/{id}/toggle — hide from pickers, or show again (never deleted: jobs will refer to items). */
     public function toggle($id)
     {
-        $this->require_perm('packages.edit');
+        $this->require_perm('catalogue.edit');
         if ($this->input->method() !== 'post') {
             show_error('Method not allowed', 405);
         }

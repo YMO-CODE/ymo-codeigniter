@@ -31,7 +31,7 @@ if ($can('bookings.view')) {
 } elseif ($crm && crm_can('recruitment.view')) {
     $slots[] = array('recruitment', 'badge', 'Recruitment', $on('recruitment'));
 }
-if (count($slots) < 3 && $can('packages.view')) { $slots[] = array('catalogue', 'inventory_2', 'Items', $on('catalogue')); }
+if (count($slots) < 3 && $can('catalogue.view')) { $slots[] = array('catalogue', 'inventory_2', 'Items', $on('catalogue')); }
 ?>
 <nav class="am-bottom" aria-label="Main">
     <?php foreach (array_slice($slots, 0, 2) as $s): ?>

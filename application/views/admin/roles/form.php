@@ -4,14 +4,16 @@ $action  = $is_edit ? admin_url('roles/'.$role['id'].'/edit') : admin_url('roles
 $is_admin_role = $is_edit && ($role['slug'] ?? '') === 'admin';
 
 $section_map = array(
-    'Booking & operations' => array('dashboard', 'bookings', 'customers', 'packages', 'settings'),
+    'Booking & operations' => array('dashboard', 'bookings', 'technicians', 'catalogue', 'customers', 'packages', 'settings'),
     'CRM'                  => array('leads', 'contacts', 'tasks', 'campaigns', 'recruitment', 'reports'),
     'Administration'       => array('team', 'roles'),
     'Integrations'         => array('integrations'),
 );
 $section_titles = array(
     'dashboard'    => 'Dashboard',
-    'bookings'     => 'Bookings',
+    'bookings'     => 'Work orders, billing & bookings',
+    'technicians'  => 'Technicians',
+    'catalogue'    => 'Items',
     'customers'    => 'Customers',
     'packages'     => 'Packages',
     'settings'     => 'Settings',
