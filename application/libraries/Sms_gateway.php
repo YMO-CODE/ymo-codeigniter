@@ -31,7 +31,7 @@ class Sms_gateway
         'review_request'     => array('name', 'ref'),
         'invoice_sent'       => array('ref', 'total'),
         'referral_credit'    => array('amount', 'ref'),
-        'crm_campaign'       => array('msg'),
+        'crm_campaign'       => array('msg', 'name'), // name is used only by templates with a greeting slot
     );
 
     public function __construct()

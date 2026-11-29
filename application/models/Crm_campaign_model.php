@@ -545,7 +545,7 @@ class Crm_campaign_model extends CI_Model
                 $err = $mailer->last_error();
             } elseif ($r['channel'] === 'sms' && !empty($r['mobile'])) {
                 if ($tpl) {
-                    $ok = $sms->send_template($r['mobile'], 'crm_campaign', array('msg' => $camp['body']));
+                    $ok = $sms->send_template($r['mobile'], 'crm_campaign', array('msg' => $camp['body'], 'name' => $this->_sms_first_name($r['name'] ?? '')));
                     ymo_sms_log('crm.campaign', 'crm_campaign', $r['mobile'], $ok, $sms);
                 } else {
                     $ok = FALSE;
@@ -614,7 +614,7 @@ class Crm_campaign_model extends CI_Model
                 $out['email'] = array('ok' => (bool) $ok, 'error' => $ok ? '' : (string) $mailer->last_error());
             } elseif ($ch === 'sms') {
                 if ($mobile === '') { $out['sms'] = array('ok' => FALSE, 'error' => 'No mobile number to test with.'); continue; }
-                $ok = $ci->config->item('crm_sms_campaign_tpl') ? $sms->send_template($mobile, 'crm_campaign', array('msg' => $camp['body'])) : FALSE;
+                $ok = $ci->config->item('crm_sms_campaign_tpl') ? $sms->send_template($mobile, 'crm_campaign', array('msg' => $camp['body'], 'name' => $this->_sms_first_name($name))) : FALSE;
                 $out['sms'] = array('ok' => (bool) $ok, 'error' => $ok ? '' : ($ci->config->item('crm_sms_campaign_tpl') ? (string) $sms->last_error() : 'CRM SMS template not configured'));
             } elseif ($ch === 'whatsapp') {
                 if ($mobile === '') { $out['whatsapp'] = array('ok' => FALSE, 'error' => 'No mobile number to test with.'); continue; }
@@ -665,6 +665,14 @@ class Crm_campaign_model extends CI_Model
             'status'         => 'draft',
             'created_by'     => $admin_id ? (int) $admin_id : NULL,
         ));
+    }
+
+    /** First name for the SMS greeting slot: letters/digits only, max 30 characters ("there" if unknown). */
+    protected function _sms_first_name($name)
+    {
+        $first = (string) strtok(trim((string) $name), ' ');
+        $first = substr(preg_replace('/[^A-Za-z0-9]/', '', $first), 0, 30);
+        return $first !== '' ? $first : 'there';
     }
 
     /** {name} / {first_name} / {mobile} placeholders in campaign template variables. */

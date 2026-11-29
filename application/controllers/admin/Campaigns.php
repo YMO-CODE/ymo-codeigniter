@@ -3,6 +3,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Campaigns extends Crm_Controller
 {
+    /** Max characters for the SMS text (one {#alphanumeric#} slot on the DLT template). */
+    const SMS_VAR_MAX = 30;
+
     public function __construct()
     {
         parent::__construct();
@@ -357,6 +360,9 @@ class Campaigns extends Crm_Controller
             $this->form_validation->set_rules('wa_template_id', 'WhatsApp template', 'required|is_natural_no_zero');
             $this->form_validation->set_rules('wa_header_link', 'Header media link', 'trim|max_length[500]|regex_match[/^(https:\/\/\S+)?$/]');
             $this->form_validation->set_rules('body', 'Internal note', 'trim');
+        } elseif ($channel === 'sms') {
+            // The SMS text fills one slot of the registered DLT template, which allows 30 characters.
+            $this->form_validation->set_rules('body', 'SMS text', 'trim|required|min_length[5]|max_length['.self::SMS_VAR_MAX.']');
         } else {
             $this->form_validation->set_rules('body', 'Message', 'trim|required|min_length[5]');
         }

@@ -142,9 +142,25 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
         document.querySelectorAll('.js-not-wa').forEach(function (el) { el.style.display = wa ? 'none' : ''; });
         tplSel.required = wa;
         body.required = !wa;
-        bodyLabel.textContent = wa ? 'Internal note (optional - not sent)' : 'Message body *';
+        var sms = channel.value === 'sms';
+        bodyLabel.textContent = wa ? 'Internal note (optional - not sent)' : (sms ? 'SMS text * (max 30 characters - fills the registered SMS template)' : 'Message body *');
+        if (sms) { body.setAttribute('maxlength', '30'); } else { body.removeAttribute('maxlength'); }
+        smsCount();
         paramsBox.querySelectorAll('input').forEach(function (i) { i.required = wa; });
     }
+
+    // Live character count for SMS: the text goes into one 30-character slot of the DLT template.
+    var counter = document.createElement('div');
+    counter.className = 'form-text';
+    body.parentNode.parentNode.appendChild(counter);
+    function smsCount() {
+        var on = channel.value === 'sms' || channel.value === 'both';
+        counter.style.display = on ? '' : 'none';
+        var n = body.value.length;
+        counter.textContent = 'SMS text: ' + n + ' / 30 characters' + (n > 30 ? ' - too long, the SMS will be rejected' : '') + '. Letters, numbers and spaces work best.';
+        counter.style.color = n > 30 ? '#b3261e' : '';
+    }
+    body.addEventListener('input', smsCount);
 
     channel.addEventListener('change', toggle);
     tplSel.addEventListener('change', function () { initial = []; paramsBox.innerHTML = ''; renderParams(); });

@@ -107,9 +107,9 @@ $config['sms_msg91_var_keys'] = array(
 	'booking_status'    => ($__v = getenv('YMO_MSG91_VARKEYS_BOOKING_STATUS')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
 	'service_reminder'  => ($__v = getenv('YMO_MSG91_VARKEYS_SERVICE_REMINDER')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
 	'review_request'    => ($__v = getenv('YMO_MSG91_VARKEYS_REVIEW_REQUEST')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
-	'invoice_sent'      => ($__v = getenv('YMO_MSG91_VARKEYS_INVOICE_SENT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
-	'referral_credit'   => ($__v = getenv('YMO_MSG91_VARKEYS_REFERRAL_CREDIT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
-	'crm_campaign'      => ($__v = getenv('YMO_MSG91_VARKEYS_CRM_CAMPAIGN')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('alp'), // MSG91 template uses ##alp##
+	'invoice_sent'      => ($__v = getenv('YMO_MSG91_VARKEYS_INVOICE_SENT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('alp', 'num'), // MSG91: ##alp## (booking) then ##num## (total)
+	'referral_credit'   => ($__v = getenv('YMO_MSG91_VARKEYS_REFERRAL_CREDIT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('num', 'alp'), // MSG91: ##num## (amount) then ##alp## (booking)
+	'crm_campaign'      => ($__v = getenv('YMO_MSG91_VARKEYS_CRM_CAMPAIGN')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('alp', 'name'), // MSG91 v1 template has one slot ##alp##; for _V2 set env to msg,name
 );
 
 // --- Referral programme -----------------------------------------------------
