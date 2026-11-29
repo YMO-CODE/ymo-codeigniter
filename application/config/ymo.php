@@ -109,7 +109,7 @@ $config['sms_msg91_var_keys'] = array(
 	'review_request'    => ($__v = getenv('YMO_MSG91_VARKEYS_REVIEW_REQUEST')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
 	'invoice_sent'      => ($__v = getenv('YMO_MSG91_VARKEYS_INVOICE_SENT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
 	'referral_credit'   => ($__v = getenv('YMO_MSG91_VARKEYS_REFERRAL_CREDIT')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1', 'var2'),
-	'crm_campaign'      => ($__v = getenv('YMO_MSG91_VARKEYS_CRM_CAMPAIGN')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('var1'),
+	'crm_campaign'      => ($__v = getenv('YMO_MSG91_VARKEYS_CRM_CAMPAIGN')) && $__v !== '' ? array_map('trim', explode(',', $__v)) : array('alp'), // MSG91 template uses ##alp##
 );
 
 // --- Referral programme -----------------------------------------------------
