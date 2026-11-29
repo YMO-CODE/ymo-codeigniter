@@ -123,6 +123,14 @@ class Admin_Controller extends CI_Controller
             return;
         }
         if (!function_exists('crm_can') || !crm_can($perm_key)) {
+            // Opening a page (a link, a bookmark, the installed app's start page) they no longer
+            // have: go Home with a note instead of a dead end. Form posts and AJAX still get 403.
+            $uri = trim((string) $this->uri->uri_string(), '/');
+            $home = in_array($uri, array('', 'dashboard', 'admin', 'admin/dashboard'), TRUE);
+            if ($this->input->method() === 'get' && !$this->input->is_ajax_request() && !$home) {
+                $this->session->set_flashdata('warning', "You don't have access to that page.");
+                redirect(admin_url('dashboard'));
+            }
             show_error('You do not have permission to access this area.', 403, 'Forbidden');
         }
     }

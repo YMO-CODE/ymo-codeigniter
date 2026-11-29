@@ -100,7 +100,7 @@ class Ymochat extends CI_Controller
     /** GET /ymochat.webmanifest — lets the CRM be installed on a phone's home screen. */
     public function manifest()
     {
-        $start = admin_url('ymochat');
+        $start = admin_url('dashboard'); // Home; it adapts to the signed-in person's role
         $icon = function ($size, $purpose) {
             return array('src' => base_url('assets/img/crm-icon-'.$size.'.png'), 'sizes' => (int) $size.'x'.(int) $size, 'type' => 'image/png', 'purpose' => $purpose);
         };
@@ -110,7 +110,7 @@ class Ymochat extends CI_Controller
                 'id'               => '/ymo-crm',
                 'name'             => 'YMO CRM',
                 'short_name'       => 'YMO CRM',
-                'description'      => 'YMO CRM with live website visitor alerts (YMOChat).',
+                'description'      => 'YMO CRM: work orders, billing, customers and live website visitor alerts.',
                 'start_url'        => $start,
                 'scope'            => '/',
                 'display'          => 'standalone',

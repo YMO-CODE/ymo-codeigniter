@@ -120,6 +120,8 @@
     .am-has-fab .ymo-admin-main { padding-bottom: 5rem; }
 
     .ymo-admin-main { overflow-wrap: anywhere; }
+    /* Snackbar messages sit above the bottom bar */
+    .md-snackbar-host { bottom: calc(5rem + env(safe-area-inset-bottom)) !important; }
     /* Short pages: keep the header its own height (the shell grid used to stretch it) */
     .ymo-admin-shell { align-content: start; }
     /* Header stays on top while scrolling */
