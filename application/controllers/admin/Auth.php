@@ -19,13 +19,19 @@ class Auth extends CI_Controller
         if ($this->session->userdata('admin')) {
             redirect(admin_url('dashboard'));
         }
+        // "Keep me signed in" on this device: straight back in (also after an app update signs everyone out).
+        if ($this->input->method() !== 'post' && ($row = $this->admin_model->remember_restore())) {
+            crm_admin_start_session($row, $row['login_at']);
+            $this->session->unset_userdata('info'); // drop "signed out because the app was updated"
+            redirect(admin_url('dashboard'));
+        }
 
         if ($this->input->method() === 'post') {
-            $this->form_validation->set_rules('email',    'Email',    'trim|required|valid_email');
+            $this->form_validation->set_rules('email',    'Email or employee ID', 'trim|required|max_length[180]');
             $this->form_validation->set_rules('password', 'Password', 'required');
 
             if ($this->form_validation->run()) {
-                $row = $this->admin_model->find_by_email($this->input->post('email'));
+                $row = $this->admin_model->find_by_login($this->input->post('email'));
                 if (!$row || !$row['is_active']) {
                     $this->session->set_flashdata('error', 'No matching admin account.');
                 } elseif ($this->admin_model->is_locked($row)) {
@@ -35,14 +41,10 @@ class Auth extends CI_Controller
                     $this->admin_model->record_failed_login($row['id']);
                     $this->session->set_flashdata('error', 'Incorrect password.');
                 } else {
-                    unset($row['password_hash']);
-                    $this->session->set_userdata('admin', $row);
-                    ymo_stamp_admin_deploy_session();
-                    $this->session->sess_regenerate(FALSE);
-                    if (function_exists('ymo_expire_host_only_auth_cookies')) {
-                        ymo_expire_host_only_auth_cookies();
+                    $row = crm_admin_start_session($row);
+                    if ($this->input->post('remember')) {
+                        $this->admin_model->remember_issue((int) $row['id'], (int) $row['login_at']);
                     }
-                    $this->admin_model->record_login($row['id']);
                     redirect(admin_url('dashboard'));
                 }
             }
@@ -55,6 +57,7 @@ class Auth extends CI_Controller
 
     public function logout()
     {
+        $this->admin_model->remember_clear();
         $this->session->unset_userdata(array('admin', '_admin_deploy_epoch', '_deploy_epoch'));
         redirect(admin_url('login'));
     }

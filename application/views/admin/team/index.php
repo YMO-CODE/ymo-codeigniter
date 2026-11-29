@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed'); ?>
 <div class="d-flex justify-content-between mb-3 flex-wrap gap-2">
     <form class="d-flex gap-2 flex-grow-1" method="get" action="<?= admin_url('team'); ?>" style="max-width:28rem;">
-        <input class="form-control" name="q" placeholder="Search name or email…" value="<?= html_escape((string) $q); ?>">
+        <input class="form-control" name="q" placeholder="Search name, email or employee ID…" value="<?= html_escape((string) $q); ?>">
         <button class="btn btn-primary"><span class="mi mi-sm mi-leading">search</span>Search</button>
     </form>
     <?php if (!empty($can_manage)): ?>
@@ -16,6 +16,7 @@
         <thead>
             <tr>
                 <th>Name</th>
+                <th>Employee ID</th>
                 <th>Email</th>
                 <th>Role</th>
                 <th>Status</th>
@@ -25,11 +26,12 @@
         </thead>
         <tbody>
         <?php if (empty($rows)): ?>
-            <tr><td colspan="6" class="text-center py-4 ymo-muted">No team members found.</td></tr>
+            <tr><td colspan="7" class="text-center py-4 ymo-muted">No team members found.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $u): ?>
             <tr>
                 <td><?= html_escape($u['name']); ?></td>
+                <td class="small font-monospace"><?= html_escape($u['employee_code'] ?? '') ?: '—'; ?></td>
                 <td class="small"><?= html_escape($u['email']); ?></td>
                 <td class="small"><?= html_escape($u['crm_role_label'] ?? '-'); ?></td>
                 <td>

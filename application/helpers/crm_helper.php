@@ -2,7 +2,7 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 /** Bump when permission keys are added, so signed-in users pick them up without signing out. */
-defined('CRM_PERMS_VER') OR define('CRM_PERMS_VER', 2);
+defined('CRM_PERMS_VER') OR define('CRM_PERMS_VER', 3);
 
 if (!function_exists('crm_refresh_permissions')) {
     /**
@@ -24,7 +24,13 @@ if (!function_exists('crm_refresh_permissions')) {
         if (!isset($ci->crm_rbac_model)) {
             $ci->load->model('crm_rbac_model');
         }
-        $keys = $ci->crm_rbac_model->permission_keys_for_admin($admin);
+        // Read the role fresh from the database when permissions are (re)loaded.
+        $row = $ci->db->select('role, crm_role_id, is_active')->where('id', (int) $admin['id'])->get('admin_users')->row_array();
+        if ($row) {
+            $admin['role'] = $row['role'];
+            $admin['crm_role_id'] = $row['crm_role_id'];
+        }
+        $keys = $row && !(int) $row['is_active'] ? array() : $ci->crm_rbac_model->permission_keys_for_admin($admin);
         $admin['crm_permissions'] = $keys;
         $admin['crm_perms_loaded'] = 1;
         $admin['crm_perms_ver'] = CRM_PERMS_VER;
@@ -978,5 +984,26 @@ if (!function_exists('crm_inr')) {
             $int = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', substr($int, 0, -3)).','.substr($int, -3);
         }
         return ($neg ? '-' : '').'&#8377;'.$int.($paise || $dec !== '00' ? '.'.$dec : '');
+    }
+}
+
+if (!function_exists('crm_admin_start_session')) {
+    /** Put a signed-in team member into the session (password login or "keep me signed in"). */
+    function crm_admin_start_session(array $row, $login_at = NULL)
+    {
+        $ci = &get_instance();
+        unset($row['password_hash']);
+        $row['login_at'] = $login_at ? (int) $login_at : time();
+        $ci->session->set_userdata('admin', $row);
+        if (function_exists('ymo_stamp_admin_deploy_session')) {
+            ymo_stamp_admin_deploy_session();
+        }
+        $ci->session->sess_regenerate(FALSE);
+        if (function_exists('ymo_expire_host_only_auth_cookies')) {
+            ymo_expire_host_only_auth_cookies();
+        }
+        $ci->load->model('admin_model');
+        $ci->admin_model->record_login($row['id']);
+        return $row;
     }
 }

@@ -42,5 +42,5 @@
 </div>
 
 <p class="ymo-muted small mt-3">
-    Roles control which admin modules each team member can access. Changes apply after the user signs out and back in.
+    Roles control which admin modules each team member can access. Changing a role's permissions signs out everyone in that role, so they sign in again with the new access.
 </p>

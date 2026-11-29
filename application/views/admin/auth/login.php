@@ -38,14 +38,24 @@ $ci = &get_instance();
 
         <?= form_open(admin_url('login')); ?>
             <div class="form-floating mb-3">
-                <input type="email" class="form-control" id="al_email" name="email" placeholder=" "
-                       value="<?= set_value('email'); ?>" required autofocus>
-                <label for="al_email">Email</label>
+                <input type="text" class="form-control" id="al_email" name="email" placeholder=" "
+                       value="<?= set_value('email'); ?>" required autofocus autocapitalize="none" autocomplete="username">
+                <label for="al_email">Email or employee ID</label>
             </div>
             <div class="form-floating mb-3">
                 <input type="password" class="form-control" id="al_pw" name="password" placeholder=" " required>
                 <label for="al_pw">Password</label>
             </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="al_rm" name="remember" value="1" <?= set_value('remember') ? 'checked' : ''; ?>>
+                <label class="form-check-label small" for="al_rm">Keep me signed in on this device for 30 days</label>
+            </div>
+            <script>
+            // Phones and the installed app: ticked by default (a shared computer stays unticked).
+            (function () { var c = document.getElementById('al_rm'); if (!c || c.checked) { return; }
+                var app = window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone);
+                if (app || (window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches)) { c.checked = true; } })();
+            </script>
             <button class="btn btn-primary w-100" type="submit">
                 <span class="mi mi-leading">login</span>Sign in
             </button>

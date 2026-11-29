@@ -93,6 +93,8 @@ class Team extends Admin_Controller
             redirect(admin_url('team'));
         }
         $this->admin_model->update($id, array('is_active' => 0));
+        $this->load->model('crm_rbac_model');
+        $this->crm_rbac_model->user_changed($id, (int) $this->admin['id']);
         $this->audit->log('admin', $this->admin['id'], 'team.deactivate', 'admin_user', $id, array());
         $this->flash('success', 'Team member deactivated.');
         redirect(admin_url('team'));
@@ -112,7 +114,9 @@ class Team extends Admin_Controller
 
     protected function _form($user)
     {
+        $this->admin_model->ensure_employee_code();
         $this->render('admin/team/form', array(
+            'next_code' => $this->admin_model->next_employee_code(),
             'title' => $user ? 'Edit team member' : 'Add team member',
             'user'  => $user,
             'roles' => $this->crm_role_model->list_for_select(),
@@ -124,6 +128,7 @@ class Team extends Admin_Controller
         $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
         $this->form_validation->set_rules('email', 'Email', 'trim|required|valid_email|max_length[180]');
         $this->form_validation->set_rules('crm_role_id', 'Role', 'required|integer');
+        $this->form_validation->set_rules('employee_code', 'Employee ID', 'trim|max_length[20]|regex_match[/^[A-Za-z0-9-]*$/]');
 
         if (!$id) {
             $this->form_validation->set_rules('password', 'Password', 'trim|min_length[8]');
@@ -143,15 +148,27 @@ class Team extends Admin_Controller
                 $this->flash('error', 'That email is already in use.');
                 redirect(admin_url('team/'.$id.'/edit'));
             }
+            $was = $this->admin_model->find($id);
+            $code = strtoupper(trim((string) $this->input->post('employee_code')));
+            if ($code !== '' && $this->admin_model->employee_code_taken($code, $id)) {
+                $this->flash('error', 'Employee ID '.$code.' is already used by someone else.');
+                redirect(admin_url('team/'.$id.'/edit'));
+            }
             $this->admin_model->update($id, array(
                 'name'        => $this->input->post('name'),
                 'email'       => $this->input->post('email'),
                 'crm_role_id' => $crm_role_id,
                 'role'        => $legacy_role,
                 'is_active'   => $this->input->post('is_active') ? 1 : 0,
+                'employee_code' => $code !== '' ? $code : NULL,
             ));
             $this->audit->log('admin', $this->admin['id'], 'team.update', 'admin_user', $id, array());
-            $this->flash('success', 'Team member updated.');
+            $moved = $was && ((int) $was['crm_role_id'] !== $crm_role_id || ((int) $was['is_active'] && !$this->input->post('is_active')));
+            if ($moved) {
+                $this->load->model('crm_rbac_model');
+                $this->crm_rbac_model->user_changed($id, (int) $this->admin['id']);
+            }
+            $this->flash('success', 'Team member updated.'.($moved && (int) $id !== (int) $this->admin['id'] ? ' They were signed out and must sign in again.' : ''));
             redirect(admin_url('team/'.$id.'/edit'));
         }
 
@@ -169,6 +186,14 @@ class Team extends Admin_Controller
             $show_pass = FALSE;
         }
 
+        $code = strtoupper(trim((string) $this->input->post('employee_code')));
+        if ($code === '') {
+            $code = $this->admin_model->next_employee_code();
+        } elseif ($this->admin_model->employee_code_taken($code)) {
+            $this->flash('error', 'Employee ID '.$code.' is already used by someone else.');
+            $this->_form(NULL);
+            return;
+        }
         $new_id = $this->admin_model->create(array(
             'name'        => $this->input->post('name'),
             'email'       => $this->input->post('email'),
@@ -176,13 +201,14 @@ class Team extends Admin_Controller
             'crm_role_id' => $crm_role_id,
             'role'        => $legacy_role,
             'is_active'   => 1,
+            'employee_code' => $code,
         ));
         $this->audit->log('admin', $this->admin['id'], 'team.create', 'admin_user', $new_id, array());
 
         if ($show_pass) {
-            $this->flash('success', 'Team member created. Temporary password: '.$plain);
+            $this->flash('success', 'Team member created. Employee ID '.$code.'. Temporary password: '.$plain);
         } else {
-            $this->flash('success', 'Team member created.');
+            $this->flash('success', 'Team member created. Employee ID '.$code.'.');
         }
         redirect(admin_url('team/'.$new_id.'/edit'));
     }

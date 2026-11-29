@@ -96,9 +96,19 @@ class Roles extends Admin_Controller
                 'slug'       => $slug,
                 'sort_order' => (int) $this->input->post('sort_order'),
             ));
+            $before = array_map('intval', array_column($this->db->select('permission_id')->where('role_id', (int) $id)->get('crm_role_permissions')->result_array(), 'permission_id'));
             $this->crm_role_model->sync_permissions($id, $perm_ids);
+            $after = array_map('intval', array_column($this->db->select('permission_id')->where('role_id', (int) $id)->get('crm_role_permissions')->result_array(), 'permission_id'));
+            sort($before);
+            sort($after);
+            $signed_out = FALSE;
+            if ($before !== $after) {
+                $this->load->model('crm_rbac_model');
+                $this->crm_rbac_model->role_changed($id, (int) $this->admin['id']);
+                $signed_out = $this->db->where('crm_role_id', (int) $id)->where('id <>', (int) $this->admin['id'])->where('is_active', 1)->count_all_results('admin_users');
+            }
             $this->audit->log('admin', $this->admin['id'], 'roles.update', 'crm_role', $id, array());
-            $this->flash('success', 'Role updated.');
+            $this->flash('success', 'Role updated.'.($signed_out ? ' '.$signed_out.' team member'.($signed_out == 1 ? ' was' : 's were').' signed out and must sign in again to get the new access.' : ''));
             redirect(admin_url('roles/'.$id.'/edit'));
         }
 

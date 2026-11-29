@@ -80,7 +80,24 @@ class Admin_Controller extends CI_Controller
         ymo_load_db_settings();
         $this->admin = $this->session->userdata('admin') ?: NULL;
         if (empty($this->admin) || empty($this->admin['id'])) {
-            redirect(admin_url('login'));
+            // "Keep me signed in": restore from the device cookie instead of asking for the password.
+            $this->load->model('admin_model');
+            $row = $this->admin_model->remember_restore();
+            if (!$row) {
+                redirect(admin_url('login'));
+            }
+            $this->admin = crm_admin_start_session($row, $row['login_at']);
+        }
+        // Signed out if their access changed since they signed in (role edited, role changed, switched off).
+        if ($this->db->table_exists('crm_roles')) {
+            $this->load->model('crm_rbac_model');
+            if (!$this->crm_rbac_model->session_still_valid($this->admin)) {
+                $this->load->model('admin_model');
+                $this->admin_model->remember_clear((int) $this->admin['id']);
+                $this->session->unset_userdata('admin');
+                $this->session->set_flashdata('info', 'Your access was changed. Please sign in again.');
+                redirect(admin_url('login'));
+            }
         }
         if (function_exists('crm_refresh_permissions')) {
             crm_refresh_permissions();

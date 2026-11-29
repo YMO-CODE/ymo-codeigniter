@@ -34,6 +34,14 @@ $action  = $is_edit ? admin_url('team/'.$user['id'].'/edit') : admin_url('team/n
                     </div>
                     <div class="col-md-6">
                         <div class="form-floating">
+                            <input class="form-control text-uppercase" id="tm_code" name="employee_code" placeholder=" " maxlength="20" pattern="[A-Za-z0-9-]+"
+                                   value="<?= html_escape(set_value('employee_code', $user['employee_code'] ?? '')); ?>">
+                            <label for="tm_code">Employee ID<?= $is_edit ? '' : ' (blank = '.html_escape($next_code).')'; ?></label>
+                        </div>
+                        <div class="form-text">They can sign in with this ID or their email.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-floating">
                             <select class="form-select" id="tm_role" name="crm_role_id" required>
                                 <?php foreach ($roles as $r): ?>
                                     <option value="<?= (int) $r['id']; ?>"
