@@ -145,6 +145,8 @@ class Campaigns extends Crm_Controller
         $page = max(1, (int) $this->input->get('page'));
         $seg = json_decode($camp['segment_json'] ?: '{}', TRUE) ?: array();
         $retry_of = (($seg['type'] ?? '') === 'campaign_retry') ? $this->crm_campaign_model->find((int) ($seg['campaign_id'] ?? 0)) : NULL;
+        $audience_now = in_array($camp['status'], array('draft', 'scheduled'), TRUE)
+            ? count($this->crm_campaign_model->build_recipients_from_segment($seg, $camp['channel'])) : NULL;
 
         $this->render('admin/campaigns/view', array(
             'groups'      => $groups,
@@ -156,6 +158,8 @@ class Campaigns extends Crm_Controller
             'r_pages'     => max(1, (int) ceil(count($out['rows']) / $per)),
             'first_sent'  => $this->crm_campaign_model->first_sent_at($id),
             'retry_of'    => $retry_of,
+            'audience_label' => $this->crm_campaign_model->segment_label($seg),
+            'audience_now'   => $audience_now,
             'retry_first_sent' => $retry_of ? $this->crm_campaign_model->first_sent_at($retry_of['id']) : NULL,
             'title'  => $camp['name'],
             'camp'   => $camp,
@@ -392,6 +396,8 @@ class Campaigns extends Crm_Controller
         $segment = array('type' => $segment_type);
         if ($segment_type === 'tag') {
             $segment['tag_id'] = (int) $this->input->post('tag_id');
+        } elseif ($segment_type === 'service_gap') {
+            $segment['months'] = max(1, min(60, (int) $this->input->post('gap_months') ?: 8));
         }
         // A retry draft keeps its fixed audience whatever the form says.
         if ($id && ($old = $this->crm_campaign_model->find($id))) {

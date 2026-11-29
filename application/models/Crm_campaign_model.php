@@ -444,6 +444,10 @@ class Crm_campaign_model extends CI_Model
                 );
             }
             return $this->_contacts_to_recipients($contacts, $channel);
+        } elseif ($type === 'service_gap') {
+            // Customers whose last service with us was more than N months ago, and who have
+            // nothing open or booked since. Worked out again at send time.
+            $contacts = $this->db->query($this->_service_gap_sql($segment))->result_array();
         } elseif ($type === 'leads_open') {
             $leads = $this->db
                 ->where('status', 'open')
@@ -464,6 +468,38 @@ class Crm_campaign_model extends CI_Model
         }
 
         return $this->_contacts_to_recipients($contacts, $channel);
+    }
+
+    protected function _service_gap_sql(array $segment, $count_only = FALSE)
+    {
+        $months = max(1, min(60, (int) ($segment['months'] ?? 8)));
+        $cut = $this->db->escape(date('Y-m-d H:i:s', strtotime('-'.$months.' months')));
+        $book = $this->db->table_exists('bookings')
+            ? " AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.user_id = c.user_id AND b.created_at >= $cut AND b.status <> 'cancelled')"
+            : '';
+        return 'SELECT '.($count_only ? 'COUNT(*) n' : 'c.*').' FROM crm_contacts c
+            JOIN (SELECT w.user_id, MAX(COALESCE(w.delivered_at, w.created_at)) last_at
+                  FROM crm_work_orders w WHERE w.deleted_at IS NULL AND w.status <> \'returned\' GROUP BY w.user_id) x ON x.user_id = c.user_id
+            WHERE c.deleted_at IS NULL AND x.last_at < '.$cut.'
+              AND NOT EXISTS (SELECT 1 FROM crm_work_orders o WHERE o.user_id = c.user_id AND o.deleted_at IS NULL AND o.status NOT IN (\'delivered\', \'returned\'))'.$book;
+    }
+
+    /** Plain-words audience for the campaign screens. */
+    public function segment_label(array $segment)
+    {
+        switch ($segment['type'] ?? 'all_contacts') {
+            case 'service_gap':
+                return 'Customers last serviced more than '.max(1, (int) ($segment['months'] ?? 8)).' months ago (nothing open or booked since)';
+            case 'leads_open':
+                return 'Open leads';
+            case 'tag':
+                $t = !empty($segment['tag_id']) && $this->db->table_exists('crm_tags') ? $this->db->select('name')->where('id', (int) $segment['tag_id'])->get('crm_tags')->row_array() : NULL;
+                return 'Contacts tagged '.($t ? '"'.$t['name'].'"' : '(no tag picked)');
+            case 'campaign_retry':
+                return 'People held back in an earlier campaign';
+            default:
+                return 'All contacts';
+        }
     }
 
     /**

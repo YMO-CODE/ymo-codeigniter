@@ -5,6 +5,9 @@
         <div class="md-card-elevated">
             <h2 class="h4"><?= html_escape($camp['name']); ?></h2>
             <p class="ymo-muted small"><?= strtoupper($camp['channel']); ?> · <?= html_escape($camp['status']); ?></p>
+            <?php if (empty($retry_of) && !empty($audience_label)): ?>
+                <p class="small mb-3"><span class="mi mi-sm mi-leading">groups</span>Audience: <strong><?= html_escape($audience_label); ?></strong><?php if ($audience_now !== NULL): ?> · <?= number_format((int) $audience_now); ?> people right now<?php endif; ?>. Worked out again when it is sent.</p>
+            <?php endif; ?>
             <?php if (!empty($retry_of)):
                 $earliest = !empty($retry_first_sent) ? strtotime($retry_first_sent.' +7 days') : NULL; ?>
                 <div class="ymo-alert ymo-alert-info mb-3"><span class="mi mi-sm">replay</span><span>

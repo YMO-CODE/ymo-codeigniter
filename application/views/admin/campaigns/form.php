@@ -40,6 +40,7 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
                             <option value="all_contacts" <?= ($seg['type'] ?? '') === 'all_contacts' ? 'selected' : ''; ?>>All contacts</option>
                             <option value="leads_open" <?= ($seg['type'] ?? '') === 'leads_open' ? 'selected' : ''; ?>>Open leads</option>
                             <option value="tag" <?= ($seg['type'] ?? '') === 'tag' ? 'selected' : ''; ?>>Contacts with tag</option>
+                            <option value="service_gap" <?= ($seg['type'] ?? '') === 'service_gap' ? 'selected' : ''; ?>>Customers not serviced for a while</option>
                         </select>
                         <label>Audience</label>
                     </div>
@@ -53,6 +54,12 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
                             <?php endforeach; ?>
                         </select>
                         <label>Tag (if segment = tag)</label>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-floating">
+                        <input class="form-control" type="number" min="1" max="60" name="gap_months" id="gap_months" placeholder=" " value="<?= (int) ($seg['months'] ?? 8); ?>">
+                        <label for="gap_months">Last service more than … months ago (if "not serviced for a while")</label>
                     </div>
                 </div>
                 <?php endif; ?>
