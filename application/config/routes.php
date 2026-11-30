@@ -12,6 +12,9 @@ require_once dirname(__FILE__).'/ymo_host.php';
 $route['translate_uri_dashes'] = FALSE;
 $route['404_override']         = 'errors/show_404';
 
+// Uptime monitors: same on every host, before the host branches (marketing ends in a catch-all).
+$route['healthz'] = 'healthz/index';
+
 // -----------------------------------------------------------------------
 // ADMIN HOST — short URIs (/login, /dashboard, …); no booking routes.
 // -----------------------------------------------------------------------

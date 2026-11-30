@@ -1,0 +1,50 @@
+# Google Cloud Ops Agent config for the YMO VM.
+# Installed by deploy/scripts/setup-monitoring.sh to /etc/google-cloud-ops-agent/config.yaml.
+# Default host metrics (CPU, memory, disk, network) and syslog stay on; this adds:
+#   - host nginx access / error logs (every request to www, booking and admin)
+#   - CodeIgniter application logs (storage/logs/log-YYYY-MM-DD.php)
+#   - daily cron and backup logs
+#   - Docker container output (Apache + MySQL inside the containers)
+# REPLACE_ROOT is swapped for the repo path by the setup script.
+
+logging:
+  receivers:
+    ymo_nginx_access:
+      type: nginx_access
+      include_paths: [/var/log/nginx/access.log]
+    ymo_nginx_error:
+      type: nginx_error
+      include_paths: [/var/log/nginx/error.log]
+    ymo_app:
+      type: files
+      include_paths: [REPLACE_ROOT/storage/logs/log-*.php]
+    ymo_jobs:
+      type: files
+      include_paths:
+        - REPLACE_ROOT/storage/logs/cron.log
+        - REPLACE_ROOT/storage/logs/backup.log
+    ymo_docker:
+      type: files
+      include_paths: [/var/lib/docker/containers/*/*-json.log]
+  processors:
+    ymo_docker_json:
+      type: parse_json
+  service:
+    pipelines:
+      ymo_web:
+        receivers: [ymo_nginx_access, ymo_nginx_error]
+      ymo_app:
+        receivers: [ymo_app, ymo_jobs]
+      ymo_containers:
+        receivers: [ymo_docker]
+        processors: [ymo_docker_json]
+
+metrics:
+  receivers:
+    ymo_nginx:
+      type: nginx
+      stub_status_url: http://127.0.0.1:80/nginx_status
+  service:
+    pipelines:
+      ymo_nginx:
+        receivers: [ymo_nginx]

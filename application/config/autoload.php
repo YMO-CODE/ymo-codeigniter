@@ -58,7 +58,13 @@ $autoload['packages'] = array();
 |
 |	$autoload['libraries'] = array('user_agent' => 'ua');
 */
-$autoload['libraries'] = array('database', 'session', 'form_validation');
+// /healthz is pinged every minute by uptime monitors: no session for it, so it
+// does not add a ci_sessions row or set a cookie on each check.
+$__ymo_req_path = isset($_SERVER['REQUEST_URI']) ? (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '';
+$autoload['libraries'] = (rtrim($__ymo_req_path, '/') === '/healthz')
+    ? array('database')
+    : array('database', 'session', 'form_validation');
+unset($__ymo_req_path);
 
 /*
 | -------------------------------------------------------------------
