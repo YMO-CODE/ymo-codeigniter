@@ -115,12 +115,36 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
 </div>
 
 <nav class="am-wo-jump" aria-label="Sections">
-    <a href="#lines">Services &amp; parts</a><a href="#invoice">Invoice &amp; payment</a><a href="#approval">Estimate</a><a href="#photos">Photos (<?= count($photos); ?>)</a><a href="#details">Details</a><a href="#activity">Activity</a>
+    <a href="#inspection">Inspection</a><a href="#lines">Services &amp; parts</a><a href="#invoice">Invoice &amp; payment</a><a href="#approval">Estimate</a><a href="#photos">Photos (<?= count($photos); ?>)</a><a href="#details">Details</a><a href="#activity">Activity</a>
     <a href="<?= admin_url('job-cards/'.(int) $wo['id'].'/print'); ?>" target="_blank">Print</a>
 </nav>
 
 <div class="row g-3">
 <div class="col-lg-8">
+    <!-- Check-in inspection -->
+    <div class="ymo-card mb-3" id="inspection">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h3 class="h6 mb-0"><span class="mi mi-sm mi-leading">fact_check</span>Check-in inspection</h3>
+            <?php if (!empty($inspection)): $ic = $insp_counts; ?>
+                <span class="badge <?= $inspection['status'] === 'done' ? 'bg-success' : 'bg-secondary'; ?>"><?= $inspection['status'] === 'done' ? 'Completed' : 'In progress'; ?></span>
+                <?php if (!empty($inspection['sent_at'])): ?><span class="small ymo-muted">sent to customer</span><?php endif; ?>
+            <?php endif; ?>
+            <?php if (!empty($inspection) || !empty($can_edit)): ?>
+                <a class="btn btn-sm <?= empty($inspection) ? 'btn-primary' : 'btn-outline-secondary'; ?> ms-auto" href="<?= admin_url('job-cards/'.(int) $wo['id'].'/inspection'); ?>"><?= empty($inspection) ? 'Start inspection' : ($inspection['status'] === 'done' ? 'Open report' : 'Continue'); ?></a>
+            <?php endif; ?>
+        </div>
+        <?php if (!empty($inspection)): ?>
+            <div class="small mt-2">
+                <span class="badge rounded-pill" style="background:#d1fae5;color:#065f46"><?= (int) $ic['ok']; ?> OK</span>
+                <span class="badge rounded-pill" style="background:#fef3c7;color:#92400e"><?= (int) $ic['soon']; ?> soon</span>
+                <span class="badge rounded-pill" style="background:#fee2e2;color:#991b1b"><?= (int) $ic['now']; ?> now</span>
+                <?php if ($ic['unchecked']): ?><span class="ymo-muted"><?= (int) $ic['unchecked']; ?> of <?= (int) $ic['total']; ?> not checked</span><?php endif; ?>
+            </div>
+        <?php else: ?>
+            <div class="small ymo-muted mt-1">Not done yet. Check the car at pick-up / check-in and send the customer the report.</div>
+        <?php endif; ?>
+    </div>
+
     <!-- Lines -->
     <div class="ymo-card p-0 mb-3" id="lines">
         <?php foreach (array('service' => 'Services', 'part' => 'Spare parts') as $type => $title): ?>

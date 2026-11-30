@@ -65,6 +65,10 @@ if (ymo_is_admin_host_request()) {
     $route['technicians/(:num)/signout'] = 'admin/technicians/signout/$1';
     $route['okmechanic-archive'] = 'admin/okm_archive/index';
     $route['okmechanic-archive/(:num)'] = 'admin/okm_archive/view/$1';
+    $route['job-cards/(:num)/inspection'] = 'admin/inspections/edit/$1';
+    $route['job-cards/(:num)/inspection/(send|reopen|discard)'] = 'admin/inspections/$2/$1';
+    $route['inspection-points'] = 'admin/inspections/points';
+    $route['inspection-points/(:num)/move'] = 'admin/inspections/point_move/$1';
     $route['tech'] = 'tech/index';
     $route['tech/sw.js'] = 'tech/sw';
     $route['tech/manifest.webmanifest'] = 'tech/manifest';
@@ -279,6 +283,10 @@ if (ymo_is_admin_host_request()) {
     $route['admin/technicians/(:num)/signout'] = 'admin/technicians/signout/$1';
     $route['admin/okmechanic-archive'] = 'admin/okm_archive/index';
     $route['admin/okmechanic-archive/(:num)'] = 'admin/okm_archive/view/$1';
+    $route['admin/job-cards/(:num)/inspection'] = 'admin/inspections/edit/$1';
+    $route['admin/job-cards/(:num)/inspection/(send|reopen|discard)'] = 'admin/inspections/$2/$1';
+    $route['admin/inspection-points'] = 'admin/inspections/points';
+    $route['admin/inspection-points/(:num)/move'] = 'admin/inspections/point_move/$1';
     $route['admin/tech'] = 'tech/index';
     $route['admin/tech/sw.js'] = 'tech/sw';
     $route['admin/tech/manifest.webmanifest'] = 'tech/manifest';
@@ -461,6 +469,7 @@ if (ymo_is_admin_host_request()) {
     $route['request-callback']        = 'marketing/contact/callback';
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
+    $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
     $route['review/([a-z]+)']        = 'marketing/review_link/go/$1';
     $route['review']                 = 'marketing/review_link/go';
     $route['media/gbp/(:num)/([a-f0-9]+)'] = 'marketing/gbp_media/show/$1/$2';
@@ -502,6 +511,7 @@ if (ymo_is_admin_host_request()) {
 } else {
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
+    $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
 
     // -------------------------------------------------------------------
     // PUBLIC / BOOKING HOST (default behaviour)
@@ -593,6 +603,10 @@ if (ymo_is_admin_host_request()) {
     $route['admin/technicians/(:num)/signout'] = 'admin/technicians/signout/$1';
     $route['admin/okmechanic-archive'] = 'admin/okm_archive/index';
     $route['admin/okmechanic-archive/(:num)'] = 'admin/okm_archive/view/$1';
+    $route['admin/job-cards/(:num)/inspection'] = 'admin/inspections/edit/$1';
+    $route['admin/job-cards/(:num)/inspection/(send|reopen|discard)'] = 'admin/inspections/$2/$1';
+    $route['admin/inspection-points'] = 'admin/inspections/points';
+    $route['admin/inspection-points/(:num)/move'] = 'admin/inspections/point_move/$1';
     $route['admin/tech'] = 'tech/index';
     $route['admin/tech/sw.js'] = 'tech/sw';
     $route['admin/tech/manifest.webmanifest'] = 'tech/manifest';

@@ -190,8 +190,12 @@ class Work_orders extends Admin_Controller
         if (!$wo) {
             show_404();
         }
+        $this->load->model('crm_inspection_model');
+        $insp = $this->crm_inspection_model->for_work_order($id);
         $this->render('admin/work_orders/view', array(
             'title'       => $wo['ro_number'],
+            'inspection'  => $insp,
+            'insp_counts' => $insp ? Crm_inspection_model::counts($this->crm_inspection_model->items($insp['id'])) : NULL,
             'wo'          => $wo,
             'lines'       => $this->crm_work_order_model->lines($id),
             'techs'       => $this->crm_work_order_model->technicians($id),
