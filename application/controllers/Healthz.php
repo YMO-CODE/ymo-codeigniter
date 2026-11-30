@@ -50,7 +50,10 @@ class Healthz extends CI_Controller
         if ($storage === FALSE || !is_dir($storage)) {
             $fail[] = 'storage_missing';
         } else {
-            $probe = $storage.'/.healthz_probe';
+            // Probe where the app really writes (logs, uploads); the storage/ root
+            // itself is owned by the deploy user on the VM, not the container.
+            $probe_dir = is_dir($storage.'/logs') ? $storage.'/logs' : $storage;
+            $probe = $probe_dir.'/.healthz_probe';
             if (@file_put_contents($probe, (string) time()) === FALSE) {
                 $fail[] = 'storage_not_writable';
             } else {
