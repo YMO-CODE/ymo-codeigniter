@@ -9,6 +9,9 @@ class Crm_lead_model extends CI_Model
     /** Set by ingest_chat_message() so a merge doesn't repeat the chat text. */
     protected $_ingest_from_chat = FALSE;
 
+    /** FALSE to add leads without a phone alert (bulk imports, tests). */
+    public $push_new_leads = TRUE;
+
     const TABLE = 'crm_leads';
 
     public function pipeline_stages()
@@ -273,7 +276,12 @@ class Crm_lead_model extends CI_Model
         }
         $payload['status'] = crm_lead_stage_status($payload['stage']);
         $this->db->insert(self::TABLE, $payload);
-        return (int) $this->db->insert_id();
+        $id = (int) $this->db->insert_id();
+        // Added by hand in the CRM: alert everyone else, not the person who typed it in.
+        $ci = &get_instance();
+        $me = (isset($ci->session) && $ci->session) ? $ci->session->userdata('admin') : NULL;
+        $this->_announce_new_lead($id, is_array($me) && !empty($me['id']) ? (int) $me['id'] : NULL);
+        return $id;
     }
 
     public function update($id, array $payload)
@@ -382,7 +390,13 @@ class Crm_lead_model extends CI_Model
         $payload = $this->_apply_ad_click($payload, $fields['raw'] ?? NULL);
         $payload = $this->_filter_known_columns($payload);
         $this->db->insert(self::TABLE, $payload);
-        return (int) $this->db->insert_id();
+        $id = (int) $this->db->insert_id();
+        // YMOChat already sends "Number shared" and WhatsApp sends its own message alert,
+        // so those don't get a second "New lead" alert.
+        if ($provider !== 'ymochat' && !($this->_ingest_from_chat && $provider === 'whatsapp')) {
+            $this->_announce_new_lead($id);
+        }
+        return $id;
     }
 
     /**
@@ -505,6 +519,57 @@ class Crm_lead_model extends CI_Model
      * Google click id from a website lead's attribution (raw.utm) → lead columns.
      * Ignored until Crm_ad_click_model has added the columns.
      */
+    /**
+     * Phone alert (CRM app push) for a brand-new lead. Never blocks or breaks saving the lead.
+     */
+    protected function _announce_new_lead($id, $skip_admin_id = NULL)
+    {
+        if (!$this->push_new_leads || $id <= 0 || is_cli()) {
+            return;
+        }
+        try {
+            $lead = $this->db->select('l.name, l.mobile, l.car_type, l.address, l.message, s.label AS source_label, s.slug AS source_slug')
+                ->from(self::TABLE.' l')->join('crm_lead_sources s', 's.id = l.source_id', 'left')
+                ->where('l.id', (int) $id)->get()->row_array();
+            if (!$lead) {
+                return;
+            }
+            $name = trim((string) $lead['name']);
+            $name = ($name === '' || $name === 'Unknown') ? 'New enquiry' : $name;
+            $mobile = preg_replace('/\D/', '', (string) $lead['mobile']);
+            if (strlen($mobile) === 12 && strpos($mobile, '91') === 0) {
+                $mobile = substr($mobile, 2);
+            }
+            $src = trim((string) ($lead['source_label'] ?: 'Lead'));
+            $bits = array();
+            if ($mobile !== '') {
+                $bits[] = strlen($mobile) === 10 ? substr($mobile, 0, 5).' '.substr($mobile, 5) : $mobile;
+            }
+            foreach (array('car_type', 'address') as $k) {
+                $v = trim((string) $lead[$k]);
+                if ($v !== '') {
+                    $bits[] = $v;
+                }
+            }
+            $msg = trim(preg_replace('/\s+/', ' ', (string) $lead['message']));
+            if ($msg !== '') {
+                $bits[] = mb_strlen($msg) > 90 ? mb_substr($msg, 0, 89).'…' : $msg;
+            }
+            $ad = ($lead['source_slug'] === 'google_ads' || stripos($src, 'ads') !== FALSE) ? '🟡 ' : '🆕 ';
+            $this->load->model('ymochat_model');
+            $this->ymochat_model->push_alert(
+                $ad.'New lead · '.$name.' · '.$src,
+                implode(' · ', $bits) ?: 'Open the lead to call back.',
+                admin_url('leads/'.(int) $id),
+                'lead-'.(int) $id,
+                FALSE,
+                $skip_admin_id
+            );
+        } catch (Throwable $e) {
+            log_message('error', '[crm] new lead push failed for #'.(int) $id.': '.$e->getMessage());
+        }
+    }
+
     protected function _apply_ad_click(array $payload, $raw)
     {
         if (!is_array($raw) || empty($raw['utm']) || !is_array($raw['utm'])) {

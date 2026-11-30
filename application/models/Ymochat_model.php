@@ -598,15 +598,20 @@ SQL;
     /**
      * Push any CRM alert (a new Google review, a WhatsApp message…) to every phone
      * with alerts on. $respect_quiet: skip phones with "quiet nights" between 10 PM and 8 AM.
+     * $skip_admin_id: leave out that person's phones.
      */
-    public function push_alert($title, $body, $url, $tag, $respect_quiet = FALSE)
+    public function push_alert($title, $body, $url, $tag, $respect_quiet = FALSE, $skip_admin_id = NULL)
     {
         if (!$this->ensure_schema()) {
             return 0;
         }
-        $subs = $this->db->select('s.id, s.endpoint, s.p256dh, s.auth, s.quiet_nights')
+        $this->db->select('s.id, s.endpoint, s.p256dh, s.auth, s.quiet_nights')
             ->from('ymochat_push_subs s')->join('admin_users a', 'a.id = s.admin_id')
-            ->where('a.is_active', 1)->get()->result_array();
+            ->where('a.is_active', 1);
+        if ($skip_admin_id) {
+            $this->db->where('s.admin_id !=', (int) $skip_admin_id); // e.g. whoever just added the lead
+        }
+        $subs = $this->db->get()->result_array();
         if ($respect_quiet && $subs) {
             $h = (int) (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('G');
             $night = $h >= 22 || $h < 8;

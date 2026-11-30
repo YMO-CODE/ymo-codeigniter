@@ -15,7 +15,7 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
     <link rel="icon" type="image/png" href="<?= base_url('assets/img/logo.png'); ?>">
     <meta name="theme-color" content="#1d2026">
     <link rel="manifest" href="<?= admin_url('ymochat/app-manifest'); ?>">
-    <link rel="apple-touch-icon" href="<?= base_url('assets/img/crm-apple-touch-180.png'); ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('assets/img/crm-apple-touch-180.png?v=2'); ?>">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="YMO CRM">
@@ -23,6 +23,20 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
     <script>
     // YMO CRM app: the service worker shows YMOChat alerts even when the CRM is closed.
     if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/ymochat-sw.js').catch(function () {}); }); }
+    // Phones that installed the app when it opened on YMOChat keep that start page (iPhone never
+    // updates it). On a fresh launch of the installed app straight onto YMOChat, go Home instead.
+    // Alert taps open YMOChat with ?v=... so they are not affected.
+    (function () {
+        try {
+            var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+            if (!standalone || sessionStorage.getItem('ymoAppLaunched')) { return; }
+            sessionStorage.setItem('ymoAppLaunched', '1');
+            var chat = <?= json_encode((string) parse_url(admin_url('ymochat'), PHP_URL_PATH)); ?>;
+            if (location.pathname.replace(/\/$/, '') === chat && !location.search && !document.referrer) {
+                location.replace(<?= json_encode(admin_url('dashboard')); ?>);
+            }
+        } catch (e) {}
+    })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">

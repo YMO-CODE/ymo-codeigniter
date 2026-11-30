@@ -102,7 +102,7 @@ class Ymochat extends CI_Controller
     {
         $start = admin_url('dashboard'); // Home; it adapts to the signed-in person's role
         $icon = function ($size, $purpose) {
-            return array('src' => base_url('assets/img/crm-icon-'.$size.'.png'), 'sizes' => (int) $size.'x'.(int) $size, 'type' => 'image/png', 'purpose' => $purpose);
+            return array('src' => base_url('assets/img/crm-icon-'.$size.'.png?v=2'), 'sizes' => (int) $size.'x'.(int) $size, 'type' => 'image/png', 'purpose' => $purpose);
         };
         $this->output->set_content_type('application/manifest+json', 'utf-8')
             ->set_header('Cache-Control: public, max-age=3600')
