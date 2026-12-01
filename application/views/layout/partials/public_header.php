@@ -413,6 +413,6 @@ $bookings_url = ymo_booking_url('account/bookings');
                 <?php endif; ?>
             </div>
         <?php endif; ?>
-        <p class="ymo-drawer-tagline mb-0">&copy; <?= date('Y'); ?> <?= html_escape($brand); ?></p>
+        <p class="ymo-drawer-tagline mb-0">&copy; <?= date('Y'); ?> <?= html_escape($brand); ?><?php $__legal = function_exists('marketing_business_field') ? marketing_business_field('legal_entity', '') : ''; if ($__legal !== '' && $__legal !== $brand): ?>, a brand of <?= html_escape($__legal); ?><?php endif; ?></p>
     </footer>
 </aside>
