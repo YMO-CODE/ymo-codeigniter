@@ -3,9 +3,20 @@
     <div class="col-md-6">
         <div class="ymo-card">
             <h1 class="h4 mb-1"><span class="mi mi-leading">verified</span>Verify your mobile</h1>
+            <?php
+            $via = isset($via) ? $via : 'sms';
+            $email_hint = isset($email_hint) ? $email_hint : '';
+            $m10 = substr(preg_replace('/\D/', '', (string) $mobile), -10);
+            ?>
             <p class="ymo-muted mb-4">
-                We've sent a 6-digit code to <strong>+91 <?= html_escape(substr($mobile, -10)); ?></strong>.
-                Enter it below to finish creating your account.
+                <?php if ($via === 'email' && $email_hint !== ''): ?>
+                    We've emailed a 6-digit code to <strong><?= html_escape($email_hint); ?></strong> (check spam too).
+                <?php elseif ($via === 'whatsapp'): ?>
+                    We've sent a 6-digit code on <strong>WhatsApp</strong> to <strong>+91 <?= html_escape($m10); ?></strong>.
+                <?php else: ?>
+                    We've sent a 6-digit code by SMS to <strong>+91 <?= html_escape($m10); ?></strong>.
+                <?php endif; ?>
+                Enter it below to continue.
             </p>
 
             <?php echo validation_errors('<div class="alert alert-danger">', '</div>'); ?>
@@ -22,11 +33,29 @@
 
             <hr class="ymo-divider">
 
-            <?= form_open(site_url('signup/resend')); ?>
-                <button class="btn btn-link p-0" type="submit" data-otp-resend="<?= (int) $cooldown; ?>">
-                    <span class="mi mi-sm mi-leading">refresh</span>Resend code
-                </button>
-            <?= form_close(); ?>
+            <?php
+            $alts = array('sms' => array('sms', 'Send by SMS'), 'whatsapp' => array('chat', 'Get it on WhatsApp'));
+            if ($email_hint !== '') {
+                $alts['email'] = array('mail', 'Email it to me');
+            }
+            unset($alts[$via]);
+            ?>
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <?= form_open(site_url('signup/resend')); ?>
+                    <input type="hidden" name="via" value="<?= html_escape($via); ?>">
+                    <button class="btn btn-link p-0" type="submit" data-otp-resend="<?= (int) $cooldown; ?>">
+                        <span class="mi mi-sm mi-leading">refresh</span>Resend code
+                    </button>
+                <?= form_close(); ?>
+                <?php foreach ($alts as $k => $a): ?>
+                    <?= form_open(site_url('signup/resend')); ?>
+                        <input type="hidden" name="via" value="<?= $k; ?>">
+                        <button class="btn btn-link p-0" type="submit">
+                            <span class="mi mi-sm mi-leading"><?= $a[0]; ?></span><?= $a[1]; ?>
+                        </button>
+                    <?= form_close(); ?>
+                <?php endforeach; ?>
+            </div>
         </div>
     </div>
 </div>

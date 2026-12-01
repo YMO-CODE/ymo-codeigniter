@@ -91,7 +91,86 @@ class Account extends Customer_Controller
             'booking'  => $booking,
             'features' => $features,
             'invoices' => $invoices,
+            'job'      => $this->_job_progress($booking),
         ));
+    }
+
+    /**
+     * What the workshop has done on this booking, from the CRM job card:
+     * stage, estimate waiting for approval, check-in report link, invoices with pay links.
+     * Never breaks the page: returns NULL when there is no job card or the CRM tables are missing.
+     */
+    protected function _job_progress(array $booking)
+    {
+        try {
+            if (!$this->db->table_exists('crm_work_orders')) {
+                return NULL;
+            }
+            $this->load->model('crm_work_order_model');
+            $open = $this->crm_work_order_model->find_open_for_booking((int) $booking['id']);
+            if (!$open) {
+                return NULL;
+            }
+            $wo = $this->crm_work_order_model->find((int) $open['id']);
+            if (!$wo || (int) $wo['user_id'] !== (int) $this->user['id']) {
+                return NULL;
+            }
+            $stages = array(
+                'draft'       => array('Car received', 'Your car is with us and the job card is being prepared.'),
+                'in_progress' => array('Work in progress', 'Our technicians are working on your car.'),
+                'on_hold'     => array('On hold', 'Work is paused, usually while we wait for your approval or a part.'),
+                'ready'       => array('Ready', 'Your car is ready. We will contact you for delivery or pick-up.'),
+                'delivered'   => array('Delivered', 'Your car has been delivered.'),
+                'returned'    => array('Returned', 'Your car was returned without the work being done.'),
+            );
+            $st = isset($stages[$wo['status']]) ? $stages[$wo['status']] : array(ucfirst(str_replace('_', ' ', $wo['status'])), '');
+            $out = array(
+                'ro_number'   => $wo['ro_number'],
+                'status'      => $wo['status'],
+                'label'       => $st[0],
+                'hint'        => $st[1],
+                'expected_at' => ($wo['status'] !== 'delivered' && !empty($wo['expected_delivery_at'])) ? $wo['expected_delivery_at'] : NULL,
+                'step'        => array_search($wo['status'], array('draft', 'in_progress', 'ready', 'delivered'), TRUE),
+                'estimate'    => NULL,
+                'check_url'   => '',
+                'invoices'    => array(),
+            );
+            if ($wo['status'] === 'on_hold') {
+                $out['step'] = 1;
+            }
+
+            $est = $this->crm_work_order_model->estimates((int) $wo['id']);
+            if ($est && $est[0]['status'] === 'sent') {
+                $out['estimate'] = array('amount' => (float) $est[0]['amount'], 'sent_at' => $est[0]['sent_at']);
+            }
+
+            $this->load->model('crm_inspection_model');
+            $insp = $this->crm_inspection_model->for_work_order((int) $wo['id']);
+            if ($insp && $insp['status'] === 'done' && !empty($insp['token'])) {
+                $out['check_url'] = function_exists('ymo_marketing_url') ? ymo_marketing_url('check/'.$insp['token']) : base_url('check/'.$insp['token']);
+            }
+
+            $this->load->model('crm_billing_model');
+            if ($this->crm_billing_model->ensure_schema()) {
+                foreach ($this->crm_billing_model->all_for_work_order((int) $wo['id']) as $inv) {
+                    if ($inv['status'] === 'cancelled') {
+                        continue;
+                    }
+                    $out['invoices'][] = array(
+                        'number'  => $inv['invoice_number'],
+                        'date'    => $inv['invoice_date'] ?? $inv['created_at'],
+                        'total'   => (float) $inv['grand_total'],
+                        'balance' => (float) $inv['balance'],
+                        'status'  => $inv['status'],
+                        'url'     => function_exists('ymo_marketing_url') ? ymo_marketing_url('pay/'.$inv['pay_token']) : base_url('pay/'.$inv['pay_token']),
+                    );
+                }
+            }
+            return $out;
+        } catch (Throwable $e) {
+            log_message('error', '[account] job progress failed for booking '.(int) $booking['id'].': '.$e->getMessage());
+            return NULL;
+        }
     }
 
     public function download_invoice($booking_id, $invoice_id)

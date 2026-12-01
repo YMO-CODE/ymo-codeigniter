@@ -61,6 +61,10 @@ $config['otp_resend_cooldown']   = 30;      // seconds between resend
 $config['otp_max_attempts']      = 5;       // per code
 $config['otp_ip_hourly_limit']   = 20;      // per IP per hour
 $config['otp_mobile_hourly_limit'] = 5;     // per mobile per hour
+// WhatsApp backup for OTPs: approved AUTHENTICATION template with a copy-code button.
+// Set YMO_WA_TPL_OTP= (empty) in .env to switch the WhatsApp step off.
+$config['otp_whatsapp_template'] = getenv('YMO_WA_TPL_OTP') !== FALSE ? getenv('YMO_WA_TPL_OTP') : 'ymo_login_code';
+$config['otp_whatsapp_lang']     = getenv('YMO_WA_TPL_OTP_LANG') ?: 'en';
 
 // In non-production environments, skip OTP entirely and auto-mark the
 // mobile as verified at signup time. Also makes the magic code '000000'

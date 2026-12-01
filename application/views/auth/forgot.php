@@ -11,7 +11,7 @@ $field_err_close = '</div>';
             <?= form_open(site_url('forgot-password')); ?>
                 <div class="form-floating mb-3">
                     <input type="tel" class="form-control<?= form_error('mobile') ? ' is-invalid' : ''; ?>" id="fp_mobile" name="mobile" placeholder=" "
-                           value="<?= set_value('mobile'); ?>" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required autofocus>
+                           value="<?= html_escape(set_value('mobile', isset($prefill) ? (string) $prefill : '')); ?>" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required autofocus>
                     <label for="fp_mobile">Mobile number</label>
                 </div>
                 <?= form_error('mobile', $field_err_open, $field_err_close); ?>

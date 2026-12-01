@@ -253,8 +253,49 @@ class Bookings extends MY_Controller
         $booking = $this->booking_model->find_detailed($booking_id);
         $this->_notify_user_on_create($booking);
         $this->_notify_admin_on_create($booking);
+        $this->_push_team_on_create($booking);
 
         redirect(site_url('booking/success/'.$booking_id));
+    }
+
+    /**
+     * Phone alert to the team (CRM app) for a booking placed from a customer account.
+     * These never pass through crm_leads, so without this the team only got an email.
+     */
+    protected function _push_team_on_create(array $booking)
+    {
+        if (!$booking || is_cli()) {
+            return;
+        }
+        try {
+            $this->load->model('ymochat_model');
+            if (!method_exists($this->ymochat_model, 'push_alert')) {
+                return;
+            }
+            $name = trim((string) strtok((string) $booking['user_name'], ' ')) ?: 'Customer';
+            $mobile = preg_replace('/\D/', '', (string) $booking['user_mobile']);
+            $bits = array();
+            if (strlen($mobile) >= 10) {
+                $m = substr($mobile, -10);
+                $bits[] = substr($m, 0, 5).' '.substr($m, 5);
+            }
+            $car = trim(($booking['vehicle_make'] ?? '').' '.($booking['vehicle_variant'] ?? ''));
+            if ($car !== '') {
+                $bits[] = $car;
+            }
+            if (!empty($booking['preferred_date'])) {
+                $bits[] = 'for '.date('D d M', strtotime($booking['preferred_date']));
+            }
+            $this->ymochat_model->push_alert(
+                '📅 New booking · '.$name.' · '.($booking['package_name'] ?? 'Service'),
+                '#'.$booking['reference'].' · '.(implode(' · ', $bits) ?: 'Confirm it from Bookings.'),
+                admin_url('bookings/'.(int) $booking['id']),
+                'booking-'.(int) $booking['id'],
+                FALSE
+            );
+        } catch (Throwable $e) {
+            log_message('error', '[booking] team push failed for #'.(int) $booking['id'].': '.$e->getMessage());
+        }
     }
 
     public function success($id)

@@ -27,6 +27,71 @@ $status_icons = array(
                     </span>
                 </div>
 
+                <?php if (!empty($job)): ?>
+                    <hr class="ymo-divider">
+                    <div class="ymo-job-progress">
+                        <div class="d-flex justify-content-between flex-wrap gap-2 align-items-start">
+                            <div>
+                                <h6 class="text-muted small text-uppercase mb-1"><span class="mi mi-sm mi-leading">car_repair</span>Workshop progress</h6>
+                                <p class="mb-1"><strong><?= html_escape($job['label']); ?></strong>
+                                    <span class="ymo-muted small">· Job card <?= html_escape($job['ro_number']); ?></span></p>
+                                <?php if ($job['hint'] !== ''): ?>
+                                    <p class="ymo-muted small mb-0"><?= html_escape($job['hint']); ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($job['expected_at'])): ?>
+                                    <p class="small mb-0 mt-1"><span class="mi mi-sm mi-leading">schedule</span>Expected ready:
+                                        <strong><?= html_escape(date('D d M, h:i A', strtotime($job['expected_at']))); ?></strong></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <?php if ($job['status'] !== 'returned'): ?>
+                            <?php $steps = array('Car received', 'In progress', 'Ready', 'Delivered'); $at = $job['step'] === FALSE ? -1 : (int) $job['step']; ?>
+                            <ol class="d-flex list-unstyled gap-1 mt-3 mb-0 small" aria-label="Progress">
+                                <?php foreach ($steps as $i => $s): ?>
+                                    <li class="flex-fill text-center py-1 px-1 rounded <?= $i <= $at ? 'bg-success text-white' : 'bg-light ymo-muted'; ?>"
+                                        <?= $i === $at ? 'aria-current="step"' : ''; ?>><?= html_escape($s); ?></li>
+                                <?php endforeach; ?>
+                            </ol>
+                        <?php endif; ?>
+
+                        <?php if (!empty($job['estimate'])): ?>
+                            <div class="alert alert-warning small mt-3 mb-0">
+                                <span class="mi mi-sm mi-leading">request_quote</span>
+                                We sent you an estimate of <strong>&#8377; <?= number_format($job['estimate']['amount'], 2); ?></strong> on WhatsApp.
+                                Please reply there to approve it so we can continue.
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if ($job['check_url'] !== ''): ?>
+                            <a href="<?= html_escape($job['check_url']); ?>" class="btn btn-sm btn-outline-primary mt-3" target="_blank" rel="noopener">
+                                <span class="mi mi-sm mi-leading">fact_check</span>View check-in inspection report
+                            </a>
+                        <?php endif; ?>
+
+                        <?php if (!empty($job['invoices'])): ?>
+                            <table class="table table-sm mt-3 mb-0">
+                                <thead><tr><th>Invoice</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead>
+                                <tbody>
+                                <?php foreach ($job['invoices'] as $ji): ?>
+                                    <tr>
+                                        <td class="small font-monospace"><?= html_escape($ji['number']); ?></td>
+                                        <td class="small"><?= html_escape(date('d M Y', strtotime($ji['date']))); ?></td>
+                                        <td class="small">&#8377; <?= number_format($ji['total'], 2); ?></td>
+                                        <td class="small"><?= $ji['status'] === 'paid' ? 'Paid' : ($ji['status'] === 'partly_paid' ? 'Due &#8377; '.number_format($ji['balance'], 2) : 'Unpaid'); ?></td>
+                                        <td class="text-end">
+                                            <a href="<?= html_escape($ji['url']); ?>" class="btn btn-sm <?= $ji['status'] === 'paid' ? 'btn-outline-primary' : 'btn-primary'; ?>" target="_blank" rel="noopener">
+                                                <?= $ji['status'] === 'paid' ? 'View' : 'View &amp; pay'; ?>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
                 <hr class="ymo-divider">
 
                 <div class="row g-3">

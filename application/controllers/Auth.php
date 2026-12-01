@@ -52,7 +52,13 @@ class Auth extends MY_Controller
         $mobile = $this->input->post('mobile');
         $email  = strtolower($this->input->post('email'));
 
-        if ($this->user_model->find_by_mobile($mobile)) {
+        if ($existing = $this->user_model->find_by_mobile($mobile)) {
+            if (empty($existing['last_login_at'])) {
+                // Made for them when they booked by phone, WhatsApp or Quick book: let them set a password.
+                $this->session->set_userdata('reset_prefill', $mobile);
+                $this->flash('info', 'You already have an account with us from an earlier booking. Verify your mobile and set a password to sign in.');
+                redirect(site_url('forgot-password'));
+            }
             $this->flash('error', 'An account with that mobile number already exists. Please sign in.');
             redirect(site_url('login'));
         }
@@ -80,12 +86,8 @@ class Auth extends MY_Controller
 
         $this->_set_session($user_id);
 
-        $issued = $this->otp_service->issue('sms', $mobile, 'signup');
-        if (!$issued['ok']) {
-            $this->flash('warning', $issued['reason'] ?: 'Could not send OTP - please retry.');
-        } else {
-            $this->flash('success', 'OTP sent to your mobile.');
-        }
+        $issued = $this->_otp_send('signup', $mobile, $email);
+        $this->flash($issued['ok'] ? 'success' : 'warning', $issued['message']);
         redirect(site_url('signup/verify'));
     }
 
@@ -99,7 +101,7 @@ class Auth extends MY_Controller
         if ($this->input->method() === 'post') {
             $this->form_validation->set_rules('code', 'Code', 'trim|required|exact_length[6]|numeric');
             if ($this->form_validation->run()) {
-                $r = $this->otp_service->verify('sms', $user['mobile'], 'signup', $this->input->post('code'));
+                $r = $this->_otp_check('signup', $user['mobile'], $this->input->post('code'));
                 if ($r['ok']) {
                     $this->user_model->mark_mobile_verified($user['id']);
                     $this->_set_session($user['id']);
@@ -113,6 +115,8 @@ class Auth extends MY_Controller
         $this->render('auth/verify', array(
             'title'     => 'Verify your mobile',
             'mobile'    => $user['mobile'],
+            'via'       => $this->_otp_via('signup'),
+            'email_hint'=> $this->_usable_email($user['email'] ?? '') ? self::mask_email($user['email']) : '',
             'cooldown'  => (int) $this->config->item('otp_resend_cooldown'),
         ), 'layout/auth');
     }
@@ -120,9 +124,9 @@ class Auth extends MY_Controller
     public function resend_otp()
     {
         $user = $this->_require_session_user();
-        $r = $this->otp_service->issue('sms', $user['mobile'], 'signup');
-        $this->flash($r['ok'] ? 'success' : 'error',
-            $r['ok'] ? 'A fresh OTP has been sent.' : $r['reason']);
+        $via = in_array($this->input->post('via'), array('sms', 'whatsapp', 'email'), TRUE) ? $this->input->post('via') : 'sms';
+        $r = $this->_otp_send('signup', $user['mobile'], $user['email'] ?? '', $via);
+        $this->flash($r['ok'] ? 'success' : 'error', $r['message']);
         redirect(site_url('signup/verify'));
     }
 
@@ -164,7 +168,8 @@ class Auth extends MY_Controller
                     $this->_set_session($u['id']);
 
                     if (!ymo_user_is_verified($this->user)) {
-                        $this->flash('warning', 'Please verify your mobile to continue.');
+                        $sent = $this->_otp_send('signup', $this->user['mobile'], $this->user['email'] ?? '');
+                        $this->flash($sent['ok'] ? 'warning' : 'error', 'Please verify your mobile to continue. '.$sent['message']);
                         redirect(site_url('signup/verify'));
                     }
 
@@ -196,19 +201,27 @@ class Auth extends MY_Controller
             if ($this->form_validation->run()) {
                 $mobile = trim($this->input->post('mobile'));
                 $u = $this->user_model->find_by_mobile($mobile);
+                $this->session->set_userdata('reset_mobile', $mobile);
+                $this->session->unset_userdata('reset_prefill');
                 if ($u && $u['is_active']) {
-                    $issued = $this->otp_service->issue('sms', $mobile, 'reset');
+                    $issued = $this->_otp_send('reset', $mobile, $u['email'] ?? '');
                     if (!$issued['ok']) {
-                        log_message('error', '[auth] Password reset OTP SMS failed for '.$mobile.': '.$issued['reason']);
+                        log_message('error', '[auth] Password reset OTP failed for '.$mobile.': '.$issued['message']);
+                    }
+                    if ($issued['ok'] && $issued['via'] !== 'sms') {
+                        $this->flash('info', $issued['message']);
+                        redirect(site_url('reset-password'));
                     }
                 }
                 // Don't leak account existence.
-                $this->session->set_userdata('reset_mobile', $mobile);
                 $this->flash('info', 'If an account exists for that mobile, we sent a verification code by SMS.');
                 redirect(site_url('reset-password'));
             }
         }
-        $this->render('auth/forgot', array('title' => 'Reset password'), 'layout/auth');
+        $this->render('auth/forgot', array(
+            'title'   => 'Reset password',
+            'prefill' => (string) $this->session->userdata('reset_prefill'),
+        ), 'layout/auth');
     }
 
     public function reset()
@@ -224,11 +237,14 @@ class Auth extends MY_Controller
             $this->form_validation->set_rules('confirm',  'Confirm',  'required|matches[password]');
 
             if ($this->form_validation->run()) {
-                $r = $this->otp_service->verify('sms', $mobile, 'reset', $this->input->post('code'));
+                $r = $this->_otp_check('reset', $mobile, $this->input->post('code'));
                 if ($r['ok']) {
                     $u = $this->user_model->find_by_mobile($mobile);
                     if ($u) {
                         $this->user_model->update_password($u['id'], $this->input->post('password'));
+                        if (empty($u['mobile_verified_at']) && $r['via'] !== 'email') {
+                            $this->user_model->mark_mobile_verified($u['id']); // an SMS/WhatsApp code proves the number
+                        }
                     }
                     $this->session->unset_userdata('reset_mobile');
                     $this->flash('success', 'Password updated. Please sign in.');
@@ -241,6 +257,8 @@ class Auth extends MY_Controller
         $this->render('auth/reset', array(
             'title'    => 'Set a new password',
             'mobile'   => $mobile,
+            'via'      => $this->_otp_via('reset'),
+            'email_hint' => (string) $this->session->userdata('otp_email_hint_reset'),
             'cooldown' => (int) $this->config->item('otp_resend_cooldown'),
         ), 'layout/auth');
     }
@@ -252,15 +270,113 @@ class Auth extends MY_Controller
             redirect(site_url('forgot-password'));
         }
 
+        $via = in_array($this->input->post('via'), array('sms', 'whatsapp', 'email'), TRUE) ? $this->input->post('via') : 'sms';
         $u = $this->user_model->find_by_mobile($mobile);
         if ($u && $u['is_active']) {
-            $r = $this->otp_service->issue('sms', $mobile, 'reset');
-            $this->flash($r['ok'] ? 'success' : 'error',
-                $r['ok'] ? 'A fresh OTP has been sent to your mobile.' : $r['reason']);
+            $r = $this->_otp_send('reset', $mobile, $u['email'] ?? '', $via);
+            $this->flash($r['ok'] ? 'success' : 'error', $r['message']);
         } else {
-            $this->flash('info', 'If an account exists for that mobile, we sent a verification code by SMS.');
+            $this->flash('info', 'If an account exists for that mobile, we sent a verification code.');
         }
         redirect(site_url('reset-password'));
+    }
+
+    // --- OTP delivery: SMS, then WhatsApp, then email ----------------------
+
+    /**
+     * Send an OTP for $purpose ('signup' | 'reset').
+     * Default order: SMS, then WhatsApp, then email (each only when the previous
+     * could not be sent). $via forces where to start: 'whatsapp' tries WhatsApp
+     * then email; 'email' goes straight to email.
+     * The channel used is kept in the session so the check looks in the same place.
+     *
+     * @return array ok, via ('sms'|'whatsapp'|'email'|''), message
+     */
+    protected function _otp_send($purpose, $mobile, $email, $via = 'sms')
+    {
+        $email = strtolower(trim((string) $email));
+        $chain = array('sms', 'whatsapp', 'email');
+        $start = array_search($via, $chain, TRUE);
+        $chain = array_slice($chain, $start === FALSE ? 0 : $start);
+        if (!$this->_usable_email($email)) {
+            $chain = array_values(array_diff($chain, array('email')));
+        }
+        if (!$chain) {
+            return array('ok' => FALSE, 'via' => '', 'message' => 'There is no email address on this account. Please try SMS or WhatsApp, or call us.');
+        }
+
+        $failed = array();
+        $last_error = '';
+        foreach ($chain as $ch) {
+            $r = $this->otp_service->issue($ch, $ch === 'email' ? $email : $mobile, $purpose);
+            if ($r['ok']) {
+                $this->_otp_remember($purpose, $ch, $ch === 'email' ? $email : '');
+                $where = array(
+                    'sms'      => 'by SMS to your mobile',
+                    'whatsapp' => 'on WhatsApp to +91 '.substr(preg_replace('/\D/', '', (string) $mobile), -10),
+                    'email'    => 'by email to '.self::mask_email($email).' (check spam too)',
+                );
+                $lead = $failed ? 'We could not send an '.($failed[0] === 'sms' ? 'SMS' : 'WhatsApp message').' right now, so we sent' : 'We sent';
+                return array('ok' => TRUE, 'via' => $ch, 'message' => $lead.' a 6-digit code '.$where[$ch].'.');
+            }
+            $last_error = (string) $r['reason'];
+            // Rate limits and cooldowns are deliberate: don't side-step them on another channel.
+            if (!empty($r['cooldown']) || stripos($last_error, 'Too many') !== FALSE) {
+                return array('ok' => FALSE, 'via' => '', 'message' => $last_error);
+            }
+            log_message('error', '[auth] '.$purpose.' OTP via '.$ch.' failed for '.$mobile.': '.$last_error);
+            $failed[] = $ch;
+        }
+        return array('ok' => FALSE, 'via' => '', 'message' => $last_error ?: 'Could not send the code. Please try again.');
+    }
+
+    /** @return array ok, reason, via */
+    protected function _otp_check($purpose, $mobile, $code)
+    {
+        $via = $this->_otp_via($purpose);
+        $dest = $via === 'email' ? (string) $this->session->userdata('otp_email_'.$purpose) : $mobile;
+        $r = $this->otp_service->verify($via, $dest, $purpose, $code);
+        $r['via'] = $via;
+        if ($r['ok']) {
+            $this->session->unset_userdata(array('otp_via_'.$purpose, 'otp_email_'.$purpose, 'otp_email_hint_'.$purpose));
+        }
+        return $r;
+    }
+
+    protected function _otp_via($purpose)
+    {
+        $v = (string) $this->session->userdata('otp_via_'.$purpose);
+        return in_array($v, array('sms', 'whatsapp', 'email'), TRUE) ? $v : 'sms';
+    }
+
+    protected function _otp_remember($purpose, $via, $email)
+    {
+        $this->session->set_userdata(array(
+            'otp_via_'.$purpose        => $via,
+            'otp_email_'.$purpose      => $email,
+            'otp_email_hint_'.$purpose => $via === 'email' ? self::mask_email($email) : '',
+        ));
+    }
+
+    protected function _usable_email($email)
+    {
+        $email = strtolower(trim((string) $email));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return FALSE;
+        }
+        return !(function_exists('ymo_is_placeholder_email') && ymo_is_placeholder_email($email));
+    }
+
+    public static function mask_email($email)
+    {
+        $email = (string) $email;
+        $at = strpos($email, '@');
+        if ($at === FALSE) {
+            return '';
+        }
+        $user = substr($email, 0, $at);
+        $keep = mb_substr($user, 0, min(2, max(1, mb_strlen($user) - 1)));
+        return $keep.str_repeat('*', max(2, mb_strlen($user) - mb_strlen($keep))).substr($email, $at);
     }
 
     // --- helpers -----------------------------------------------------------

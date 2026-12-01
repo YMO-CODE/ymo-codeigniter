@@ -39,7 +39,7 @@ class Otp_service
         }
 
         // Rate limit: hourly per destination
-        $perDest = $channel === 'sms'
+        $perDest = $channel !== 'email'
             ? (int) $this->CI->config->item('otp_mobile_hourly_limit')
             : 10;
         $count = $this->CI->otp_model->count_recent(array(
@@ -48,7 +48,7 @@ class Otp_service
             'purpose'     => $purpose,
         ), 3600);
         if ($count >= $perDest) {
-            return $this->_fail('Too many OTP requests for this '.($channel === 'sms' ? 'mobile' : 'email').'. Try again in an hour.');
+            return $this->_fail('Too many OTP requests for this '.($channel !== 'email' ? 'mobile' : 'email').'. Try again in an hour.');
         }
 
         // Rate limit: hourly per IP
@@ -142,7 +142,7 @@ class Otp_service
 
     protected function _normalize_destination($channel, $destination)
     {
-        if ($channel === 'sms') {
+        if ($channel === 'sms' || $channel === 'whatsapp') {
             $digits = preg_replace('/\D+/', '', $destination);
             if (strlen($digits) === 10) {
                 $digits = '91'.$digits;
@@ -154,7 +154,7 @@ class Otp_service
 
     protected function _is_valid_destination($channel, $destination)
     {
-        if ($channel === 'sms') {
+        if ($channel === 'sms' || $channel === 'whatsapp') {
             return (bool) preg_match('/^91\d{10}$/', $destination);
         }
         return filter_var($destination, FILTER_VALIDATE_EMAIL) !== FALSE;
@@ -168,6 +168,9 @@ class Otp_service
             ymo_sms_log('otp.'.$purpose, 'otp', $destination, $ok, $this->CI->sms_gateway);
             return $ok;
         }
+        if ($channel === 'whatsapp') {
+            return $this->_dispatch_whatsapp($destination, $code, $purpose);
+        }
         $subject = $brand.' verification code';
         $html = $this->CI->load->view('emails/otp', array(
             'code'    => $code,
@@ -175,6 +178,30 @@ class Otp_service
             'minutes' => max(1, (int) round(((int) $this->CI->config->item('otp_ttl_seconds')) / 60)),
         ), TRUE);
         return $this->CI->mailer->send($destination, $subject, $html);
+    }
+
+    /**
+     * WhatsApp authentication template (copy-code button). Needs the Cloud API
+     * configured and an approved AUTHENTICATION template; name/language from
+     * config otp_whatsapp_template / otp_whatsapp_lang.
+     */
+    protected function _dispatch_whatsapp($destination, $code, $purpose)
+    {
+        $name = trim((string) $this->CI->config->item('otp_whatsapp_template'));
+        if ($name === '') {
+            return FALSE;
+        }
+        $this->CI->load->library('crm_messaging');
+        if (!$this->CI->crm_messaging->can_send_whatsapp()) {
+            return FALSE;
+        }
+        $lang = (string) ($this->CI->config->item('otp_whatsapp_lang') ?: 'en');
+        // Body {{1}} = code; the copy-code button (index 0) also takes the code.
+        $res = $this->CI->crm_messaging->send_whatsapp_template('+'.$destination, $name, $lang, array($code), NULL, array($code));
+        $ok = !empty($res['ok']);
+        log_message($ok ? 'info' : 'error', sprintf('[wa] otp.%s %s template=%s to=%s%s', $purpose, $ok ? 'ok' : 'fail', $name, $destination,
+            $ok ? '' : ' err='.$this->CI->crm_messaging->last_error()));
+        return $ok;
     }
 
     protected function _fail($reason, $cooldown = NULL)

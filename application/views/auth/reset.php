@@ -11,8 +11,16 @@ $masked = strlen($digits) === 10
     <div class="col-md-5">
         <div class="ymo-card">
             <h1 class="h4 mb-1"><span class="mi mi-leading">lock_reset</span>Set a new password</h1>
+            <?php $via = isset($via) ? $via : 'sms'; $email_hint = isset($email_hint) ? $email_hint : ''; ?>
             <p class="ymo-muted mb-4">
-                Enter the OTP we sent to <strong><?= html_escape($masked); ?></strong>
+                Enter the code we sent
+                <?php if ($via === 'email' && $email_hint !== ''): ?>
+                    by email to <strong><?= html_escape($email_hint); ?></strong>
+                <?php elseif ($via === 'whatsapp'): ?>
+                    on WhatsApp to <strong><?= html_escape($masked); ?></strong>
+                <?php else: ?>
+                    by SMS to <strong><?= html_escape($masked); ?></strong>
+                <?php endif; ?>
                 and choose a new password.
             </p>
 
@@ -46,11 +54,26 @@ $masked = strlen($digits) === 10
 
             <hr class="ymo-divider">
 
-            <?= form_open(site_url('reset-password/resend')); ?>
-                <button class="btn btn-link p-0" type="submit" data-otp-resend="<?= (int) $cooldown; ?>">
-                    <span class="mi mi-sm mi-leading">refresh</span>Resend OTP
-                </button>
-            <?= form_close(); ?>
+            <?php
+            $alts = array('sms' => array('sms', 'Send by SMS'), 'whatsapp' => array('chat', 'Get it on WhatsApp'), 'email' => array('mail', 'Email it to my account email'));
+            unset($alts[$via]);
+            ?>
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <?= form_open(site_url('reset-password/resend')); ?>
+                    <input type="hidden" name="via" value="<?= html_escape($via); ?>">
+                    <button class="btn btn-link p-0" type="submit" data-otp-resend="<?= (int) $cooldown; ?>">
+                        <span class="mi mi-sm mi-leading">refresh</span>Resend code
+                    </button>
+                <?= form_close(); ?>
+                <?php foreach ($alts as $k => $a): ?>
+                    <?= form_open(site_url('reset-password/resend')); ?>
+                        <input type="hidden" name="via" value="<?= $k; ?>">
+                        <button class="btn btn-link p-0" type="submit">
+                            <span class="mi mi-sm mi-leading"><?= $a[0]; ?></span><?= $a[1]; ?>
+                        </button>
+                    <?= form_close(); ?>
+                <?php endforeach; ?>
+            </div>
 
             <p class="text-center ymo-muted mt-3 mb-0 small">
                 Wrong number? <a href="<?= site_url('forgot-password'); ?>">Start over</a>
