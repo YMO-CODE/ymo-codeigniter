@@ -497,7 +497,12 @@ if (!function_exists('marketing_luxury_brand_draft_body_html')) {
         );
         $price_line = isset($price_band[$slug]) ? $price_band[$slug] : 'Periodic service is quoted after we confirm your model and interval.';
         $intro = isset($extra[$slug]) ? $extra[$slug] : '';
-        return '<div class="ymo-content-section mb-4">'
+        $wa_msg = 'Hi YMO, I have a service estimate for my '.$name.'. Can you review it and quote?';
+        $wa = function_exists('marketing_business_whatsapp_url')
+            ? marketing_business_whatsapp_url($wa_msg)
+            : 'https://wa.me/917744065904?text='.rawurlencode($wa_msg);
+        return marketing_luxury_quote_hook_html($name, $wa)
+            .'<div class="ymo-content-section mb-4">'
             .'<p class="md-body-md mb-3">We service '.$name.' models including '.$models.' in Pune with free pick-up, WhatsApp updates, and upfront quotes before extra parts are fitted.</p>'
             .'<p class="md-body-md mb-3">'.$intro.'</p>'
             .'<h2 class="md-headline-md mb-3">Typical services</h2>'
@@ -506,7 +511,30 @@ if (!function_exists('marketing_luxury_brand_draft_body_html')) {
             .'<p class="md-body-md mb-3">'.html_escape($parts).'</p>'
             .'<h2 class="md-headline-md mb-3">Technicians &amp; equipment</h2>'
             .'<p class="md-body-md mb-3">'.$cred.'</p>'
+            .'<h2 class="md-headline-md mb-3">Still under warranty?</h2>'
+            .'<p class="md-body-md mb-3">If your '.$name.' is still under the manufacturer\'s warranty, check your warranty terms before servicing anywhere else. '
+            .'Out of warranty, or unsure? Send us the details on WhatsApp and we will tell you honestly what makes sense.</p>'
             .'<p class="md-body-md mb-0"><strong>Indicative pricing:</strong> '.html_escape($price_line).'</p></div>';
+    }
+}
+
+if (!function_exists('marketing_luxury_quote_hook_html')) {
+    /** "Send us your dealer estimate" block for luxury pages: WhatsApp-first, using what we already promise. */
+    function marketing_luxury_quote_hook_html($brand_label, $wa_url)
+    {
+        $points = array(
+            'We go through it line by line and tell you what is actually due now',
+            'You get our itemised price, with parts as per our parts policy',
+            'Free pick-up and drop, photo and video updates on WhatsApp',
+            'Nothing extra is fitted without your approval',
+        );
+        return '<div class="ymo-content-section mb-4"><div class="md-card-filled p-4">'
+            .'<h2 class="md-headline-md mb-2">Got a dealer estimate for your '.html_escape($brand_label).'?</h2>'
+            .'<p class="md-body-md mb-3">Send a photo of it on WhatsApp. It costs nothing to ask.</p>'
+            .'<ul class="md-body-md mb-3"><li>'.implode('</li><li>', array_map('html_escape', $points)).'</li></ul>'
+            .'<a href="'.html_escape($wa_url).'" class="md-btn md-btn--filled" target="_blank" rel="noopener" data-track="whatsapp-cta">'
+            .'<span class="mi mi-leading" aria-hidden="true">chat</span>Send my estimate on WhatsApp</a>'
+            .'</div></div>';
     }
 }
 
@@ -588,15 +616,16 @@ if (!function_exists('marketing_expansion_pages')) {
         }
 
         $luxury_brands = array(
-            'bmw'      => array('name' => 'BMW', 'models' => '3 Series, 5 Series, X1, X3'),
-            'mercedes' => array('name' => 'Mercedes-Benz', 'models' => 'C-Class, E-Class, GLC'),
-            'audi'     => array('name' => 'Audi', 'models' => 'A4, A6, Q3, Q5'),
+            // 'from' must match the indicative price in marketing_luxury_brand_draft_body_html().
+            'bmw'      => array('name' => 'BMW', 'models' => '3 Series, 5 Series, X1, X3', 'from' => '₹20,000'),
+            'mercedes' => array('name' => 'Mercedes-Benz', 'models' => 'C-Class, E-Class, GLC', 'from' => '₹25,000'),
+            'audi'     => array('name' => 'Audi', 'models' => 'A4, A6, Q3, Q5', 'from' => '₹20,000'),
         );
         foreach ($luxury_brands as $slug => $brand) {
             $path = $slug.'-car-service-in-pune';
             $pages[$path] = array(
                 'title'            => $brand['name'].' Service in Pune | YMO',
-                'meta_title'       => $brand['name'].' Car Service Pune | From ₹14,999 | YMO',
+                'meta_title'       => $brand['name'].' Car Service Pune | From '.$brand['from'].' | YMO',
                 'meta_description' => $brand['name'].' servicing in Pune — '.$brand['models'].'. Periodic service from premium workshop pricing; free pick-up. Book Your Mechanic Online.',
                 'h1'               => $brand['name'].' car service in Pune',
                 'intro'            => 'Specialist periodic service, diagnostics, AC, and body work for '.$brand['name'].' owners in Pune.',
