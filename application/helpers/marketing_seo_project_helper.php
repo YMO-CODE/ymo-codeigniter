@@ -626,8 +626,8 @@ if (!function_exists('marketing_expansion_pages')) {
             $pages[$path] = array(
                 'title'            => $brand['name'].' Service in Pune | YMO',
                 'meta_title'       => $brand['name'].' Car Service Pune | From '.$brand['from'].' | YMO',
-                'meta_description' => $brand['name'].' servicing in Pune — '.$brand['models'].'. Periodic service from premium workshop pricing; free pick-up. Book Your Mechanic Online.',
-                'h1'               => $brand['name'].' car service in Pune',
+                'meta_description' => 'Independent '.$brand['name'].' servicing in Pune for '.$brand['models'].'. Periodic service from '.$brand['from'].', free pick-up, itemised estimate before any work. Send your dealer estimate on WhatsApp.',
+                'h1'               => $brand['name'].' service in Pune',
                 'intro'            => 'Specialist periodic service, diagnostics, AC, and body work for '.$brand['name'].' owners in Pune.',
                 'body'             => marketing_luxury_brand_draft_body_html($slug, $brand)
                     .'<p class="md-body-md"><a href="/premium-luxury-car-service-pune">All luxury brands in Pune</a> · <a href="/brands">Other brands</a></p>',
@@ -636,7 +636,15 @@ if (!function_exists('marketing_expansion_pages')) {
                 'brand_slug'       => $slug,
                 'brand_name'       => $brand['name'],
                 'updated_at'       => $today,
-                'view'             => 'marketing/page',
+                'view'             => 'marketing/luxury',
+                'luxury_key'       => $slug,
+                'faq'              => array(
+                    array('q' => 'How much does a '.$brand['name'].' service cost in Pune?', 'a' => 'Periodic service typically starts from '.$brand['from'].', depending on the model and what is due. Send us your model or dealer estimate on WhatsApp for an exact, itemised quote.'),
+                    array('q' => 'Which '.$brand['name'].' models do you service?', 'a' => $brand['models'].' and other '.$brand['name'].' models. Tell us your model on WhatsApp and we will confirm before booking.'),
+                    array('q' => 'Do you use genuine parts?', 'a' => 'We use OEM, OES, or brand-approved parts matched to your car and the job. Alternatives are explained on your estimate before anything is fitted.'),
+                    array('q' => 'My car is still under warranty. Should I service it with you?', 'a' => 'Check your manufacturer warranty terms first. If your car is out of warranty, or you are unsure, send us the details and we will tell you honestly what makes sense.'),
+                    array('q' => 'How will I know what is being done to my car?', 'a' => 'We share photos and videos of your car during the service on WhatsApp, and nothing extra is fitted without your approval.'),
+                ),
             );
         }
 
