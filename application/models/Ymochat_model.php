@@ -227,7 +227,7 @@ SQL;
     /** Messages for the visitor's chat window, after a message id. */
     public function messages($visitor_id, $after_id = 0, $limit = 200, $with_events = TRUE)
     {
-        $this->db->select('m.id, m.sender, m.body, m.created_at, a.name AS agent_name', FALSE)
+        $this->db->select('m.id, m.sender, m.admin_id, m.body, m.created_at, a.name AS agent_name', FALSE)
             ->from('ymochat_messages m')
             ->join('admin_users a', 'a.id = m.admin_id', 'left')
             ->where('m.visitor_id', (int) $visitor_id)
@@ -238,7 +238,9 @@ SQL;
         $rows = $this->db->order_by('m.id', 'ASC')->limit($limit)->get()->result_array();
         foreach ($rows as &$r) {
             $r['id'] = (int) $r['id'];
-            $r['agent_name'] = $r['agent_name'] ? self::first_name($r['agent_name']) : '';
+            $r['auto'] = $r['sender'] === 'agent' && (int) $r['admin_id'] === 0; // automatic greeting
+            $r['agent_name'] = $r['agent_name'] && !$r['auto'] ? self::first_name($r['agent_name']) : '';
+            unset($r['admin_id']);
         }
         unset($r);
         return $rows;
@@ -274,6 +276,22 @@ SQL;
         $this->db->set('unread_agent', 0)->set('last_msg_at', date('Y-m-d H:i:s'))
             ->where('id', (int) $visitor_id)->update('ymochat_visitors');
         return $id;
+    }
+
+    /**
+     * Automatic greeting from "YMO" (admin_id 0) when someone arrives. Skipped when the team
+     * or a greeting already wrote to this visitor in the last 12 hours.
+     * It doesn't count as a chat in the CRM list and doesn't keep the visitor from being purged.
+     */
+    public function auto_greet(array $visitor, $text)
+    {
+        $text = self::clip(trim((string) $text), self::MAX_MSG_LEN);
+        if ($text === '' || empty($visitor['id'])) {
+            return 0;
+        }
+        $recent = $this->db->where('visitor_id', (int) $visitor['id'])->where('sender', 'agent')
+            ->where('created_at >=', date('Y-m-d H:i:s', time() - 12 * 3600))->count_all_results('ymochat_messages');
+        return $recent ? 0 : $this->_message((int) $visitor['id'], 'agent', $text, 0);
     }
 
     public function system_message($visitor_id, $body)
@@ -392,7 +410,7 @@ SQL;
             return array();
         }
         $since = date('Y-m-d H:i:s', time() - $hours * 3600);
-        $rows = $this->db->select('v.*, (SELECT COUNT(*) FROM ymochat_messages m WHERE m.visitor_id = v.id) AS msg_count', FALSE)
+        $rows = $this->db->select('v.*, (SELECT COUNT(*) FROM ymochat_messages m WHERE m.visitor_id = v.id AND NOT (m.sender = \'agent\' AND m.admin_id = 0)) AS msg_count', FALSE)
             ->from('ymochat_visitors v')
             ->group_start()->where('v.last_seen >=', $since)->or_where('v.last_msg_at >=', $since)->group_end()
             ->order_by('v.last_seen', 'DESC')->limit($limit)->get()->result_array();
@@ -784,7 +802,7 @@ SQL;
         }
         $cut = date('Y-m-d H:i:s', time() - 90 * 86400);
         $this->db->where('created_at <', $cut)->delete('ymochat_pageviews');
-        $this->db->query('DELETE v FROM ymochat_visitors v LEFT JOIN ymochat_messages m ON m.visitor_id = v.id
+        $this->db->query('DELETE v FROM ymochat_visitors v LEFT JOIN ymochat_messages m ON m.visitor_id = v.id AND NOT (m.sender = \'agent\' AND m.admin_id = 0)
             WHERE v.last_seen < ? AND m.id IS NULL AND v.lead_id IS NULL', array($cut));
     }
 }

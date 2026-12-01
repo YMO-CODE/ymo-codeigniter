@@ -27,6 +27,7 @@
     var lastId = 0, msgs = [], open = false, known = false, agentOnline = false, openHours = true, afterHours = false, reopen = '9 AM';
     var seenAgent = parseInt(store.get('ymochat_seen_agent') || '0', 10) || 0;
     var askedContact = store.get('ymochat_asked', true) === '1', waitTimer = null, beatTimer = null;
+    var pageStart = Date.now(), teamAt = 0; // teamAt: when a message from a person on the team last arrived
 
     function attr() {
         var q = new URLSearchParams(location.search), out = {}, any = false;
@@ -49,7 +50,9 @@
         known = !!d.known; agentOnline = !!d.agent_online; openHours = d.open_hours !== false;
         afterHours = !!d.after_hours; if (d.reopen) { reopen = d.reopen; }
         var fresh = [];
-        (d.msgs || []).forEach(function (m) { if (m.id > lastId) { lastId = m.id; msgs.push(m); fresh.push(m); } });
+        (d.msgs || []).forEach(function (m) {
+            if (m.id > lastId) { lastId = m.id; msgs.push(m); fresh.push(m); if (m.sender === 'agent' && !m.auto) { teamAt = Date.now(); } }
+        });
         if (!ui) {
             if (!msgs.some(function (m) { return m.sender === 'agent' && m.id > seenAgent; })) { return; }
             build(); // renders every message, including the fresh ones
@@ -71,12 +74,18 @@
         if (extra) { for (var k in extra) { data[k] = extra[k]; } }
         return post('beat', data).catch(function () {});
     }
+    // How soon to check for new messages from the team:
+    //  - chatting (window open, the visitor wrote, or the team wrote in the last 10 min): every 2.5 s
+    //  - the first 3 minutes on the site, when the team is most likely to say hello: every 4 s
+    //  - after that: every 12 s; a background tab: every 30 s (10 s while chatting)
     function schedule() {
         clearTimeout(beatTimer);
-        var fast = open || msgs.length > 0;
-        beatTimer = setTimeout(function () { beat().then(schedule); }, document.hidden ? 30000 : (fast ? 3000 : 15000));
+        var now = Date.now();
+        var chatting = open || msgs.some(function (m) { return m.sender === 'visitor'; }) || (teamAt && now - teamAt < 600000);
+        var wait = document.hidden ? (chatting ? 10000 : 30000) : (chatting ? 2500 : (now - pageStart < 180000 ? 4000 : 12000));
+        beatTimer = setTimeout(function () { beat().then(schedule); }, wait);
     }
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat(); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { beat().then(schedule); } });
 
     // Taps on Call / WhatsApp anywhere on the page: the team sees them in YMOChat.
     document.addEventListener('click', function (e) {
@@ -135,7 +144,9 @@
         p.onclick = function (e) { if (e.target.classList.contains('ymc-px')) { e.stopPropagation(); p.classList.remove('on'); markSeen(); return; } toggle(true); };
         w.querySelector('form').onsubmit = function (e) { e.preventDefault(); send(); };
         ui.ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-        ui.b.appendChild(el('div', 'ymc-m them', 'Hi! 👋 Need a car service or repair? Ask us anything – price, pick-up or timing.'));
+        if (!msgs.some(function (m) { return m.auto; })) {
+            ui.b.appendChild(el('div', 'ymc-m them', 'Hi! 👋 Need a car service or repair? Ask us anything – price, pick-up or timing.'));
+        }
         msgs.forEach(addBubble);
         status();
     }
@@ -158,9 +169,9 @@
         badge(0);
     }
     // One friendly name for every team reply (CFG.agent, e.g. "Shreya"), else the agent's first name.
-    function agentName(m) { return CFG.agent || m.agent_name || ''; }
+    function agentName(m) { return m.auto ? '' : (CFG.agent || m.agent_name || ''); }
     function preview(m) {
-        ui.p.querySelector('b').textContent = (agentName(m) || 'YMO') + ' from YMO';
+        ui.p.querySelector('b').textContent = agentName(m) ? agentName(m) + ' from YMO' : 'YMO Car Care';
         ui.p.querySelector('span').textContent = m.body.length > 400 ? m.body.slice(0, 400) + '…' : m.body;
         ui.p.classList.add('on');
         badge(msgs.filter(function (x) { return x.sender === 'agent' && x.id > seenAgent; }).length);

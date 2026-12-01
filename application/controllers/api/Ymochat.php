@@ -36,10 +36,16 @@ class Ymochat extends CI_Controller
         if (!empty($in['evt']) && is_string($in['evt'])) {
             $this->ymochat_model->event((int) $v['id'], $in['evt']);
         }
-        $this->_json($this->_state($v, isset($in['after']) ? (int) $in['after'] : 0));
-        // Visits from outside India are almost always data-centre crawlers: no alert.
+        // Visits from outside India are almost always data-centre crawlers: no greeting, no alert.
         $country = strtoupper((string) ($v['country'] ?? ''));
-        if (!empty($v['is_new_visit']) && ($country === '' || $country === 'IN')) {
+        $real = !empty($v['is_new_visit']) && ($country === '' || $country === 'IN');
+        if ($real && $this->_greet_now((string) ($v['current_url'] ?? ''))) {
+            // Goes back in this same reply, so the visitor sees it straight away.
+            $this->ymochat_model->auto_greet($v, (string) $this->config->item('ymochat_auto_greet_text'));
+        }
+        $this->_json($this->_state($v, isset($in['after']) ? (int) $in['after'] : 0));
+        if ($real) {
+            $this->_send_now();
             $this->ymochat_model->push_notify('visit', $v);
         }
     }
@@ -67,6 +73,7 @@ class Ymochat extends CI_Controller
             }
         }
         $this->_json($this->_state($v, isset($in['after']) ? (int) $in['after'] : 0));
+        $this->_send_now();
         $this->ymochat_model->push_notify('chat', $v, $text);
     }
 
@@ -94,6 +101,7 @@ class Ymochat extends CI_Controller
             .($after ? ' after '.$this->_reopen_label().' in the morning.' : ' shortly.'));
         $v = $this->ymochat_model->visitor((int) $v['id']);
         $this->_json($this->_state($v, isset($in['after']) ? (int) $in['after'] : 0));
+        $this->_send_now();
         $this->ymochat_model->push_notify('contact', $v, trim(strip_tags($name)).($name !== '' ? ' · ' : '').$mobile.' – call them back');
     }
 
@@ -122,6 +130,53 @@ class Ymochat extends CI_Controller
     }
 
     // --- internals -------------------------------------------------------------
+
+    /** Auto greeting: switched on, open hours (9 AM-8 PM IST), and not on login/account pages. */
+    protected function _greet_now($url)
+    {
+        if (!$this->config->item('ymochat_auto_greet')) {
+            return FALSE;
+        }
+        $hour = (int) (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('G');
+        if ($hour < 9 || $hour >= 20) {
+            return FALSE;
+        }
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        return !preg_match('#^/(account|login|logout|auth|admin|otp)(/|$)#i', $path);
+    }
+
+    /**
+     * Send the reply to the visitor's browser right now, then keep running: push alerts to the
+     * team's phones take a second or two and must not hold up the visitor.
+     */
+    protected function _send_now()
+    {
+        $body = (string) $this->output->get_output();
+        $this->output->set_output('');
+        if (headers_sent()) {
+            echo $body;
+            return;
+        }
+        if (function_exists('apache_setenv')) {
+            @apache_setenv('no-gzip', '1'); // a compressed reply would wait for the script to finish
+        }
+        @ini_set('zlib.output_compression', '0');
+        ignore_user_abort(TRUE);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Content-Encoding: identity');
+        header('Content-Length: '.strlen($body));
+        header('Connection: close');
+        while (ob_get_level() > 0) {
+            @ob_end_flush();
+        }
+        echo $body;
+        flush();
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+    }
 
     protected function _state(array $v, $after)
     {

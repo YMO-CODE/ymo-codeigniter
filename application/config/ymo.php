@@ -49,6 +49,10 @@ $config['ymochat_agent_name'] = trim((string) getenv('YMO_YMOCHAT_AGENT')) ?: 'S
 // for name, mobile, city and car so a lead is waiting for the morning team.
 $config['ymochat_offline_from'] = 23;
 $config['ymochat_offline_until'] = 9;
+// Greeting sent automatically when someone arrives on the website (once per visit, 9 AM-8 PM,
+// not again if the team or this greeting wrote to them in the last 12 hours). Shown as "YMO".
+$config['ymochat_auto_greet'] = (getenv('YMO_YMOCHAT_GREET') === FALSE || trim((string) getenv('YMO_YMOCHAT_GREET')) !== '0');
+$config['ymochat_auto_greet_text'] = 'Hi! 👋 This is YMO. Need your car serviced? We can pick it up from your home or office at the earliest available slot. 🚗 Reply here and someone from our team will answer.';
 
 // Cities where service is currently offered. Used to populate the signup
 // dropdown and to validate the chosen city. Add a new row here when expanding.
