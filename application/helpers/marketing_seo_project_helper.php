@@ -596,7 +596,7 @@ if (!function_exists('marketing_expansion_pages')) {
             $path = $slug.'-car-service-in-pune';
             $pages[$path] = array(
                 'title'            => $brand['name'].' Service in Pune | YMO',
-                'meta_title'       => $brand['name'].' Car Service Pune | From ₹2,999 | YMO',
+                'meta_title'       => $brand['name'].' Car Service Pune | From ₹14,999 | YMO',
                 'meta_description' => $brand['name'].' servicing in Pune — '.$brand['models'].'. Periodic service from premium workshop pricing; free pick-up. Book Your Mechanic Online.',
                 'h1'               => $brand['name'].' car service in Pune',
                 'intro'            => 'Specialist periodic service, diagnostics, AC, and body work for '.$brand['name'].' owners in Pune.',

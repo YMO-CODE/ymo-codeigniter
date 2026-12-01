@@ -149,7 +149,7 @@ $is_popular = function ($p) { return stripos((string) $p['name'], 'comprehensive
                         <?php endforeach; ?>
                     </ul>
                     <?php if ($more > 0): ?>
-                        <p class="ymo-pkg-more">+ <?= (int) $more; ?> more checks</p>
+                        <p class="ymo-pkg-more">+ <?= (int) $more; ?> more <?= $more === 1 ? 'check' : 'checks'; ?></p>
                     <?php endif; ?>
                     <?php if ($this->user): ?>
                         <a href="<?= site_url('book/'.$p['slug']); ?>" class="btn btn-primary mt-auto">
