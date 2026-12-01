@@ -15,11 +15,19 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
             <span class="small ymo-muted">Package <?= html_escape($booking['package_name']); ?> is added as the first service line.</span>
         </p>
     <?php else: ?>
+        <h2 class="h5 mb-2"><span class="mi mi-leading">search</span>Find the car</h2>
+        <div class="mb-1 position-relative">
+            <input class="form-control form-control-lg text-uppercase" id="wo_car_q" autocomplete="off" inputmode="text" maxlength="20"
+                   placeholder="Car number, or just the last 4 digits (e.g. 2916)" autofocus>
+        </div>
+        <div id="wo_car_results" class="list-group mb-2"></div>
+        <p class="small ymo-muted mb-3" id="wo_car_hint">Pick the car to fill in the customer. New car or customer? Fill in the details below.</p>
+
         <h2 class="h5 mb-3"><span class="mi mi-leading">person</span>Customer</h2>
         <div class="row g-2 mb-1">
             <div class="col-md-4">
                 <label class="form-label small mb-1">Mobile *</label>
-                <input class="form-control" name="mobile" id="wo_mobile" inputmode="numeric" maxlength="10" required pattern="[6-9][0-9]{9}" placeholder="10-digit mobile" autofocus>
+                <input class="form-control" name="mobile" id="wo_mobile" inputmode="numeric" maxlength="10" required pattern="[6-9][0-9]{9}" placeholder="10-digit mobile">
             </div>
             <div class="col-md-4">
                 <label class="form-label small mb-1">Name *</label>
@@ -50,7 +58,7 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
             </div>
             <div class="col-md-4">
                 <label class="form-label small mb-1">Registration no.</label>
-                <input class="form-control text-uppercase" name="vehicle_number" maxlength="20" placeholder="MH12AB1234">
+                <input class="form-control text-uppercase" name="vehicle_number" id="wo_vehicle_number" maxlength="20" placeholder="MH12AB1234">
             </div>
         </div>
     <?php endif; ?>
@@ -120,11 +128,11 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
     var note = document.getElementById('wo_note'), lookupUrl = <?= json_encode(admin_url('bookings/lookup')); ?>, last = '';
     function toggleCar() { newCar.hidden = !pick.hidden && sel.value !== '0'; }
     sel.addEventListener('change', toggleCar);
-    function lookup() {
+    function lookup(force) {
         var m = mobile.value.replace(/\D/g, '');
-        if (m.length !== 10 || m === last) { return; }
+        if (m.length !== 10 || (m === last && !force)) { return Promise.resolve(); }
         last = m;
-        fetch(lookupUrl + '?mobile=' + m, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+        return fetch(lookupUrl + '?mobile=' + m, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
             sel.innerHTML = '';
             if (d.found) {
                 if (!nameIn.value) { nameIn.value = d.name || ''; }
@@ -139,8 +147,81 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
             toggleCar();
         }).catch(function () {});
     }
-    mobile.addEventListener('input', lookup);
-    mobile.addEventListener('blur', lookup);
+    mobile.addEventListener('input', function () { lookup(); });
+    mobile.addEventListener('blur', function () { lookup(); });
+
+    // ---- Find by car number (full or last digits) ----
+    var carQ = document.getElementById('wo_car_q'), carRes = document.getElementById('wo_car_results'), carHint = document.getElementById('wo_car_hint');
+    var newPlate = document.getElementById('wo_vehicle_number'), searchUrl = <?= json_encode(admin_url('job-cards/vehicle-search')); ?>;
+    var timer = null, seq = 0;
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function pickCar(r) {
+        carRes.innerHTML = '';
+        carQ.value = r.plate;
+        mobile.value = r.mobile;
+        nameIn.value = r.name || '';
+        lookup(true).then(function () {
+            sel.value = String(r.vehicle_id);
+            toggleCar();
+            carHint.innerHTML = '<span class="badge bg-success">' + esc(r.plate) + '</span> ' + esc(r.car) + ' · ' + esc(r.name) + '. Fill in the check-in below.';
+            var odo = document.querySelector('[name=odometer_km]');
+            if (odo) { odo.focus(); }
+        });
+    }
+    function render(q, list) {
+        carRes.innerHTML = '';
+        list.forEach(function (r) {
+            var row = document.createElement(r.open_wo ? 'a' : 'button');
+            row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2';
+            var right = '';
+            if (r.open_wo) {
+                row.href = r.open_wo.url;
+                right = '<span class="badge bg-warning text-dark">Open ' + esc(r.open_wo.ro) + '</span>';
+            } else {
+                row.type = 'button';
+                row.addEventListener('click', function () { pickCar(r); });
+                if (r.booking) { right = '<span class="badge bg-info text-dark">Booking ' + esc(r.booking.ref) + '</span>'; }
+            }
+            row.innerHTML = '<span><strong class="font-monospace">' + esc(r.plate) + '</strong> · ' + esc(r.car)
+                + '<br><span class="small ymo-muted">' + esc(r.name) + ' · ' + esc(r.mobile) + '</span></span>' + right;
+            carRes.appendChild(row);
+            if (r.booking && !r.open_wo) {
+                var b = document.createElement('a');
+                b.className = 'list-group-item list-group-item-action small text-primary';
+                b.href = r.booking.url;
+                b.innerHTML = '<span class="mi mi-sm mi-leading">event_note</span>Start from booking ' + esc(r.booking.ref) + ' (package added automatically)';
+                carRes.appendChild(b);
+            }
+        });
+        if (!list.length) {
+            var looksFull = /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{3,4}$/.test(q) || /^\d{2}BH\d{4}[A-Z]{1,2}$/.test(q);
+            carHint.innerHTML = looksFull
+                ? '<span class="badge bg-info text-dark">New car</span> No car with ' + esc(q) + ' yet. Its number is filled in below; add the customer and model.'
+                : 'No car found for ' + esc(q) + '. Try more of the number, or add the customer and car below.';
+            if (looksFull && newPlate && !newPlate.value) { newPlate.value = q; }
+        } else {
+            carHint.textContent = list.length === 1 ? 'Tap the car to use it.' : list.length + ' cars match. Tap the right one.';
+        }
+    }
+    carQ.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = carQ.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (q.length < 3) { carRes.innerHTML = ''; return; }
+        timer = setTimeout(function () {
+            var my = ++seq;
+            fetch(searchUrl + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) { if (my === seq) { render(d.q || q, d.results || []); } })
+                .catch(function () {});
+        }, 250);
+    });
+    carQ.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            var first = carRes.querySelector('.list-group-item');
+            if (first) { first.click(); }
+        }
+    });
 })();
 </script>
 <?php endif; ?>

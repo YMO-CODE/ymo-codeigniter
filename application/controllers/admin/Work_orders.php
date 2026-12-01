@@ -582,6 +582,46 @@ class Work_orders extends Admin_Controller
     }
 
     /** JSON for the line picker: ?q=&type=service|part */
+    /**
+     * GET job-cards/vehicle-search?q=2916 — cars whose registration number contains q
+     * (spaces and dashes ignored), last-digits matches first. JSON list for the new work order screen.
+     */
+    public function vehicle_search()
+    {
+        $this->require_perm('bookings.edit');
+        $q = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $this->input->get('q')));
+        $out = array();
+        if (strlen($q) >= 3) {
+            $norm = "REPLACE(REPLACE(REPLACE(UPPER(v.vehicle_number), ' ', ''), '-', ''), '.', '')";
+            $like = $this->db->escape_like_str($q);
+            $rows = $this->db->select('v.id, v.user_id, v.vehicle_number, v.variant, m.name AS make_name, u.name AS owner_name, u.mobile AS owner_mobile', FALSE)
+                ->from('vehicles v')
+                ->join('users u', 'u.id = v.user_id')
+                ->join('vehicle_makes m', 'm.id = v.make_id', 'left')
+                ->where('v.deleted_at IS NULL', NULL, FALSE)
+                ->where($norm." LIKE '%".$like."%' ESCAPE '!'", NULL, FALSE)
+                ->order_by("(".$norm." LIKE '%".$like."' ESCAPE '!')", 'DESC', FALSE)
+                ->order_by('v.id', 'DESC')
+                ->limit(10)->get()->result_array();
+            foreach ($rows as $r) {
+                $open = $this->crm_work_order_model->find_open_for_vehicle((int) $r['id']);
+                $bk = $open ? NULL : $this->db->select('id, reference')->from('bookings')
+                    ->where('vehicle_id', (int) $r['id'])->where_in('status', array('pending', 'confirmed'))
+                    ->order_by('id', 'DESC')->limit(1)->get()->row_array();
+                $out[] = array(
+                    'vehicle_id' => (int) $r['id'],
+                    'plate'      => strtoupper((string) $r['vehicle_number']),
+                    'car'        => trim($r['make_name'].' '.$r['variant']),
+                    'name'       => (string) $r['owner_name'],
+                    'mobile'     => substr(preg_replace('/\D/', '', (string) $r['owner_mobile']), -10),
+                    'open_wo'    => $open ? array('ro' => $open['ro_number'], 'url' => admin_url('job-cards/'.(int) $open['id'])) : NULL,
+                    'booking'    => $bk ? array('ref' => $bk['reference'], 'url' => admin_url('job-cards/new?booking_id='.(int) $bk['id'])) : NULL,
+                );
+            }
+        }
+        $this->output->set_content_type('application/json')->set_output(json_encode(array('q' => $q, 'results' => $out)));
+    }
+
     public function catalog_search()
     {
         $this->require_perm('bookings.view');

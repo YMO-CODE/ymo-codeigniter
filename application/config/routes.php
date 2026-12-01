@@ -32,6 +32,7 @@ if (ymo_is_admin_host_request()) {
     $route['bookings/(:num)']                 = 'admin/bookings/view/$1';
     $route['job-cards'] = 'admin/work_orders/index';
     $route['job-cards/new'] = 'admin/work_orders/create';
+    $route['job-cards/vehicle-search'] = 'admin/work_orders/vehicle_search';
     $route['job-cards/catalog-search'] = 'admin/work_orders/catalog_search';
     $route['job-cards/(:num)/update'] = 'admin/work_orders/update/$1';
     $route['job-cards/(:num)/status'] = 'admin/work_orders/status/$1';
@@ -250,6 +251,7 @@ if (ymo_is_admin_host_request()) {
     $route['admin/bookings/(:num)']            = 'admin/bookings/view/$1';
     $route['admin/job-cards'] = 'admin/work_orders/index';
     $route['admin/job-cards/new'] = 'admin/work_orders/create';
+    $route['admin/job-cards/vehicle-search'] = 'admin/work_orders/vehicle_search';
     $route['admin/job-cards/catalog-search'] = 'admin/work_orders/catalog_search';
     $route['admin/job-cards/(:num)/update'] = 'admin/work_orders/update/$1';
     $route['admin/job-cards/(:num)/status'] = 'admin/work_orders/status/$1';
@@ -570,6 +572,7 @@ if (ymo_is_admin_host_request()) {
     $route['admin/bookings/(:num)'] = 'admin/bookings/view/$1';
     $route['admin/job-cards'] = 'admin/work_orders/index';
     $route['admin/job-cards/new'] = 'admin/work_orders/create';
+    $route['admin/job-cards/vehicle-search'] = 'admin/work_orders/vehicle_search';
     $route['admin/job-cards/catalog-search'] = 'admin/work_orders/catalog_search';
     $route['admin/job-cards/(:num)/update'] = 'admin/work_orders/update/$1';
     $route['admin/job-cards/(:num)/status'] = 'admin/work_orders/status/$1';
