@@ -91,8 +91,10 @@ class Work_orders extends Admin_Controller
             $this->form_validation->set_rules('mobile', 'Mobile', 'trim|required|regex_match[/^[6-9]\d{9}$/]');
             $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
         }
-        $this->form_validation->set_rules('odometer_km', 'Odometer', 'trim|is_natural');
+        $this->form_validation->set_rules('odometer_km', 'Odometer', 'trim|required|is_natural');
         $this->form_validation->set_rules('fuel_pct', 'Fuel', 'trim|is_natural|less_than_equal_to[100]');
+        $this->form_validation->set_rules('fuel_type', 'Fuel type', 'trim|required|in_list[petrol,diesel,cng,electric,hybrid,lpg]');
+        $this->form_validation->set_rules('transmission', 'Transmission', 'trim|in_list[mt,at,amt,cvt,dct]');
         $this->form_validation->set_rules('complaint', 'Customer complaint', 'trim|max_length[3000]');
         if (!$this->form_validation->run()) {
             $this->flash('error', strip_tags(validation_errors(' ', ' ')) ?: 'Check the form.');
@@ -153,6 +155,8 @@ class Work_orders extends Admin_Controller
             'booking_type'         => in_array($this->input->post('booking_type'), array('workshop', 'pickup', 'doorstep'), TRUE) ? $this->input->post('booking_type') : 'workshop',
             'odometer_km'          => $this->_int_or_null('odometer_km'),
             'fuel_pct'             => $this->_int_or_null('fuel_pct'),
+            'fuel_type'            => (string) $this->input->post('fuel_type'),
+            'transmission'         => (string) $this->input->post('transmission'),
             'advisor_id'           => $advisor > 0 ? $advisor : (int) $this->admin['id'],
             'complaint'            => trim((string) $this->input->post('complaint')) ?: NULL,
             'expected_delivery_at' => $this->_datetime_or_null('expected_delivery_at'),
@@ -229,7 +233,9 @@ class Work_orders extends Admin_Controller
             'workshop'             => isset($workshops[$ws]) ? $ws : $wo['workshop'],
             'booking_type'         => in_array($this->input->post('booking_type'), array('workshop', 'pickup', 'doorstep'), TRUE) ? $this->input->post('booking_type') : $wo['booking_type'],
             'odometer_km'          => $this->_int_or_null('odometer_km'),
-            'fuel_pct'             => min(100, (int) $this->_int_or_null('fuel_pct')) ?: NULL,
+            'fuel_pct'             => $this->_int_or_null('fuel_pct') === NULL ? NULL : min(100, $this->_int_or_null('fuel_pct')),
+            'fuel_type'            => in_array($this->input->post('fuel_type'), array('petrol', 'diesel', 'cng', 'electric', 'hybrid', 'lpg'), TRUE) ? $this->input->post('fuel_type') : (string) ($wo['fuel_type'] ?? ''),
+            'transmission'         => in_array($this->input->post('transmission'), array('mt', 'at', 'amt', 'cvt', 'dct'), TRUE) ? $this->input->post('transmission') : (string) ($wo['transmission'] ?? ''),
             'advisor_id'           => $advisor > 0 ? $advisor : NULL,
             'bay'                  => mb_substr(trim((string) $this->input->post('bay')), 0, 20),
             'expected_delivery_at' => $this->_datetime_or_null('expected_delivery_at'),
@@ -247,7 +253,7 @@ class Work_orders extends Admin_Controller
             $d['fuel_pct'] = 0;
         }
         $changes = array();
-        $labels = array('workshop' => 'Workshop', 'odometer_km' => 'Odometer', 'fuel_pct' => 'Fuel', 'advisor_id' => 'Advisor', 'bay' => 'Bay', 'expected_delivery_at' => 'Expected delivery', 'complaint' => 'Complaint', 'instructions' => 'Workshop instructions', 'lpo_number' => 'LPO', 'notify_customer' => 'WhatsApp updates', 'tags' => 'Tags');
+        $labels = array('workshop' => 'Workshop', 'odometer_km' => 'Odometer', 'fuel_pct' => 'Fuel', 'fuel_type' => 'Fuel type', 'transmission' => 'Transmission', 'advisor_id' => 'Advisor', 'bay' => 'Bay', 'expected_delivery_at' => 'Expected delivery', 'complaint' => 'Complaint', 'instructions' => 'Workshop instructions', 'lpo_number' => 'LPO', 'notify_customer' => 'WhatsApp updates', 'tags' => 'Tags');
         foreach ($labels as $k => $label) {
             if (array_key_exists($k, $d) && (string) ($wo[$k] ?? '') !== (string) $d[$k] && !($k === 'expected_delivery_at' && substr((string) $wo[$k], 0, 16) === substr((string) $d[$k], 0, 16))) {
                 $changes[] = $label;
@@ -605,6 +611,7 @@ class Work_orders extends Admin_Controller
                 ->limit(10)->get()->result_array();
             foreach ($rows as $r) {
                 $open = $this->crm_work_order_model->find_open_for_vehicle((int) $r['id']);
+                $specs = $this->crm_work_order_model->last_car_specs((int) $r['id']);
                 $bk = $open ? NULL : $this->db->select('id, reference')->from('bookings')
                     ->where('vehicle_id', (int) $r['id'])->where_in('status', array('pending', 'confirmed'))
                     ->order_by('id', 'DESC')->limit(1)->get()->row_array();
@@ -614,6 +621,8 @@ class Work_orders extends Admin_Controller
                     'car'        => trim($r['make_name'].' '.$r['variant']),
                     'name'       => (string) $r['owner_name'],
                     'mobile'     => substr(preg_replace('/\D/', '', (string) $r['owner_mobile']), -10),
+                    'fuel_type'    => $specs['fuel_type'],
+                    'transmission' => $specs['transmission'],
                     'open_wo'    => $open ? array('ro' => $open['ro_number'], 'url' => admin_url('job-cards/'.(int) $open['id'])) : NULL,
                     'booking'    => $bk ? array('ref' => $bk['reference'], 'url' => admin_url('job-cards/new?booking_id='.(int) $bk['id'])) : NULL,
                 );

@@ -217,6 +217,8 @@ class Crm_work_order_model extends CI_Model
             array(self::T_LINES, 'approved_at', 'DATETIME NULL AFTER `estimate_id`'),
             array(self::T, 'notify_customer', 'TINYINT(1) NOT NULL DEFAULT 1 AFTER `instructions`'),
             array(self::T, 'tags', "VARCHAR(255) NOT NULL DEFAULT '' AFTER `notify_customer`"),
+            array(self::T, 'fuel_type', "VARCHAR(12) NOT NULL DEFAULT '' AFTER `fuel_pct`"),
+            array(self::T, 'transmission', "VARCHAR(6) NOT NULL DEFAULT '' AFTER `fuel_type`"),
             array(self::T_EVENTS, 'technician_id', 'INT UNSIGNED NULL AFTER `admin_id`'),
             array(self::T_EVENTS, 'client_uid', 'VARCHAR(40) NULL AFTER `detail`, ADD UNIQUE KEY `uq_woe_uid` (`client_uid`)'),
         );
@@ -355,6 +357,16 @@ class Crm_work_order_model extends CI_Model
     }
 
     /** Open job card for this car (anything not delivered / returned). */
+    /** Fuel type and transmission from the car's most recent work order (for prefilling). */
+    public function last_car_specs($vehicle_id)
+    {
+        $this->ensure_schema();
+        $row = $this->db->select('fuel_type, transmission')->where('vehicle_id', (int) $vehicle_id)
+            ->where('deleted_at IS NULL', NULL, FALSE)->where("(fuel_type <> '' OR transmission <> '')", NULL, FALSE)
+            ->order_by('id', 'DESC')->limit(1)->get(self::T)->row_array();
+        return $row ?: array('fuel_type' => '', 'transmission' => '');
+    }
+
     public function find_open_for_vehicle($vehicle_id)
     {
         $this->ensure_schema();

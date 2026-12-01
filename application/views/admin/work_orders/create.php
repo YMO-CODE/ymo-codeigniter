@@ -1,6 +1,26 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
-$fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 100 => 'Full');
+$fuel_types = array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG');
+$transmissions = array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT');
+$guess = $booking ? strtolower(trim($booking['vehicle_variant'].' '.$booking['package_name'])) : '';
+$guess_fuel = '';
+foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== FALSE) { $guess_fuel = $k; break; } }
 ?>
+<style>
+/* Outlined fields with a leading icon and the label on the border (OkMechanic style). */
+.okf{position:relative;display:flex;align-items:center;gap:.6rem;min-height:56px;padding:0 .85rem;border:1px solid #8f969c;border-radius:6px;background:#fff;margin-bottom:1rem}
+.okf:focus-within{border-color:var(--ymo-primary,#3a6f37);box-shadow:0 0 0 1px var(--ymo-primary,#3a6f37)}
+.okf>.mi{font-size:1.35rem;color:#444;flex:0 0 auto}
+.okf>label{position:absolute;top:-.6rem;left:.6rem;padding:0 .3rem;background:#fff;font-size:.78rem;color:#555;line-height:1.1;pointer-events:none}
+.okf:focus-within>label{color:var(--ymo-primary,#3a6f37)}
+.okf .form-control,.okf .form-select{border:0;box-shadow:none!important;padding:.85rem 0;background-color:transparent;font-size:1rem}
+.okf .form-select{padding-right:1.75rem;background-position:right 0 center}
+.okf textarea.form-control{padding:.9rem 0;min-height:56px}
+.okf-row{display:grid;grid-template-columns:1fr 1fr;gap:0 .75rem}
+.ok-section{font-size:.8rem;color:#666;display:flex;align-items:center;gap:.6rem;margin:.25rem 0 1rem}
+.ok-section::after{content:"";flex:1;height:1px;background:#d6d9dc}
+.ok-submit{width:100%;min-height:52px;border-radius:26px;font-size:1.05rem;font-weight:600}
+@media (max-width:767.98px){.ok-submit-bar{position:sticky;bottom:0;background:linear-gradient(rgba(255,255,255,0),#fff 30%);padding:1rem 0 .5rem;margin:0 -.25rem}}
+</style>
 <a href="<?= $booking && crm_can('bookings.manage') ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All work orders'; ?></a>
 
 <div class="row g-3 mt-1">
@@ -15,96 +35,129 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
             <span class="small ymo-muted">Package <?= html_escape($booking['package_name']); ?> is added as the first service line.</span>
         </p>
     <?php else: ?>
-        <h2 class="h5 mb-2"><span class="mi mi-leading">search</span>Find the car</h2>
-        <div class="mb-1 position-relative">
-            <input class="form-control form-control-lg text-uppercase" id="wo_car_q" autocomplete="off" inputmode="text" maxlength="20"
-                   placeholder="Car number, or just the last 4 digits (e.g. 2916)" autofocus>
+        <div class="okf mt-2 mb-1">
+            <span class="mi" aria-hidden="true">search</span>
+            <label for="wo_car_q">Car number *</label>
+            <input class="form-control text-uppercase" id="wo_car_q" autocomplete="off" inputmode="text" maxlength="20"
+                   placeholder="Full number or last 4 digits (e.g. 2916)" autofocus>
         </div>
         <div id="wo_car_results" class="list-group mb-2"></div>
         <p class="small ymo-muted mb-3" id="wo_car_hint">Pick the car to fill in the customer. New car or customer? Fill in the details below.</p>
 
-        <h2 class="h5 mb-3"><span class="mi mi-leading">person</span>Customer</h2>
-        <div class="row g-2 mb-1">
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Mobile *</label>
-                <input class="form-control" name="mobile" id="wo_mobile" inputmode="numeric" maxlength="10" required pattern="[6-9][0-9]{9}" placeholder="10-digit mobile">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Name *</label>
-                <input class="form-control" name="name" id="wo_name" required maxlength="120">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Email <span class="ymo-muted">(optional)</span></label>
-                <input class="form-control" type="email" name="email" id="wo_email" maxlength="180">
-            </div>
+        <div class="ok-section">Customer</div>
+        <div class="okf">
+            <span class="mi" aria-hidden="true">call</span>
+            <label for="wo_mobile">Mobile *</label>
+            <input class="form-control" name="mobile" id="wo_mobile" inputmode="numeric" maxlength="10" required pattern="[6-9][0-9]{9}" placeholder="10-digit mobile">
         </div>
-        <p class="small mb-3" id="wo_note"><span class="ymo-muted">Type the mobile: an existing customer and their cars are filled in.</span></p>
+        <p class="small mb-3" id="wo_note" style="margin-top:-.6rem"><span class="ymo-muted">An existing customer and their cars are filled in from the mobile.</span></p>
+        <div class="okf">
+            <span class="mi" aria-hidden="true">person</span>
+            <label for="wo_name">Customer name *</label>
+            <input class="form-control" name="name" id="wo_name" required maxlength="120">
+        </div>
+        <div class="okf">
+            <span class="mi" aria-hidden="true">mail</span>
+            <label for="wo_email">Email (optional)</label>
+            <input class="form-control" type="email" name="email" id="wo_email" maxlength="180">
+        </div>
 
-        <h2 class="h5 mb-3"><span class="mi mi-leading">directions_car</span>Car</h2>
-        <div class="mb-2" id="wo_vehicle_pick" hidden>
+        <div class="ok-section">Car</div>
+        <div class="okf" id="wo_vehicle_pick" hidden>
+            <span class="mi" aria-hidden="true">directions_car</span>
+            <label for="wo_vehicle_id">Car *</label>
             <select class="form-select" name="vehicle_id" id="wo_vehicle_id"><option value="0">+ Add another car</option></select>
         </div>
-        <div class="row g-2 mb-3" id="wo_vehicle_new">
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Make</label>
-                <select class="form-select" name="make_id">
-                    <option value="">Select…</option>
-                    <?php foreach ($makes as $m): ?><option value="<?= (int) $m['id']; ?>"><?= html_escape($m['name']); ?></option><?php endforeach; ?>
-                </select>
+        <div id="wo_vehicle_new">
+            <div class="okf-row">
+                <div class="okf">
+                    <span class="mi" aria-hidden="true">directions_car</span>
+                    <label for="wo_make">Make *</label>
+                    <select class="form-select" name="make_id" id="wo_make">
+                        <option value="">Select</option>
+                        <?php foreach ($makes as $m): ?><option value="<?= (int) $m['id']; ?>"><?= html_escape($m['name']); ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="okf">
+                    <span class="mi" aria-hidden="true">style</span>
+                    <label for="wo_variant">Model *</label>
+                    <input class="form-control" name="variant" id="wo_variant" maxlength="120" placeholder="e.g. Baleno Zeta">
+                </div>
             </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Model / variant</label>
-                <input class="form-control" name="variant" maxlength="120" placeholder="e.g. Baleno Zeta">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-1">Registration no.</label>
+            <div class="okf">
+                <span class="mi" aria-hidden="true">pin</span>
+                <label for="wo_vehicle_number">Registration number *</label>
                 <input class="form-control text-uppercase" name="vehicle_number" id="wo_vehicle_number" maxlength="20" placeholder="MH12AB1234">
             </div>
         </div>
     <?php endif; ?>
 
-    <h2 class="h5 mb-3"><span class="mi mi-leading">build</span>Check-in</h2>
-    <div class="row g-2 mb-3">
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Workshop</label>
-            <select class="form-select" name="workshop">
-                <?php foreach ($workshops as $slug => $w): ?><option value="<?= html_escape($slug); ?>" <?= $slug === 'warje' ? 'selected' : ''; ?>><?= html_escape($w['label']); ?></option><?php endforeach; ?>
+    <div class="okf-row mt-2">
+        <div class="okf">
+            <span class="mi" aria-hidden="true">local_gas_station</span>
+            <label for="wo_fuel_type">Fuel type *</label>
+            <select class="form-select" name="fuel_type" id="wo_fuel_type" required>
+                <option value="">Select</option>
+                <?php foreach ($fuel_types as $k => $l): ?><option value="<?= $k; ?>" <?= $guess_fuel === $k ? 'selected' : ''; ?>><?= $l; ?></option><?php endforeach; ?>
             </select>
         </div>
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Odometer (km)</label>
-            <input class="form-control" type="number" name="odometer_km" min="0" inputmode="numeric">
-        </div>
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Fuel level</label>
-            <select class="form-select" name="fuel_pct">
-                <?php foreach ($fuel as $v => $l): ?><option value="<?= $v; ?>"><?= $l; ?></option><?php endforeach; ?>
+        <div class="okf">
+            <span class="mi" aria-hidden="true">settings</span>
+            <label for="wo_transmission">Transmission type</label>
+            <select class="form-select" name="transmission" id="wo_transmission">
+                <option value="">Select</option>
+                <?php foreach ($transmissions as $k => $l): ?><option value="<?= $k; ?>"><?= $l; ?></option><?php endforeach; ?>
             </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Service advisor</label>
-            <select class="form-select" name="advisor_id">
-                <?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $a['id'] === $me ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
-            </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Car came by</label>
-            <select class="form-select" name="booking_type">
-                <option value="workshop">Drive-in at workshop</option>
-                <option value="pickup" <?= $booking ? 'selected' : ''; ?>>Our pick-up</option>
-                <option value="doorstep">Doorstep service</option>
-            </select>
-        </div>
-        <div class="col-md-4">
-            <label class="form-label small mb-1">Expected delivery</label>
-            <input class="form-control" type="datetime-local" name="expected_delivery_at" value="<?= date('Y-m-d', strtotime('+1 day')); ?>T18:00">
-        </div>
-        <div class="col-12">
-            <label class="form-label small mb-1">Customer complaint / what they asked for</label>
-            <textarea class="form-control" name="complaint" rows="3" maxlength="3000" placeholder="e.g. Brake noise, AC not cooling, general service"><?= $booking ? html_escape((string) $booking['remarks']) : ''; ?></textarea>
         </div>
     </div>
-    <button class="btn btn-primary"><span class="mi mi-sm mi-leading">assignment_add</span>Open work order</button>
+
+    <div class="ok-section">Additional details</div>
+
+    <div class="okf">
+        <span class="mi" aria-hidden="true">person</span>
+        <label for="wo_advisor">Supervisor *</label>
+        <select class="form-select" name="advisor_id" id="wo_advisor" required>
+            <?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $a['id'] === $me ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
+        </select>
+    </div>
+    <div class="okf">
+        <span class="mi" aria-hidden="true">work</span>
+        <label for="wo_btype">Booking type *</label>
+        <select class="form-select" name="booking_type" id="wo_btype" required>
+            <option value="workshop">Walk-in at workshop</option>
+            <option value="pickup" <?= $booking ? 'selected' : ''; ?>>Our pick-up</option>
+            <option value="doorstep">Doorstep service</option>
+        </select>
+    </div>
+    <div class="okf">
+        <span class="mi" aria-hidden="true">warehouse</span>
+        <label for="wo_ws">Department *</label>
+        <select class="form-select" name="workshop" id="wo_ws" required>
+            <?php foreach ($workshops as $slug => $w): ?><option value="<?= html_escape($slug); ?>" <?= $slug === 'warje' ? 'selected' : ''; ?>><?= html_escape($w['label']); ?></option><?php endforeach; ?>
+        </select>
+    </div>
+    <div class="okf">
+        <span class="mi" aria-hidden="true">notes</span>
+        <label for="wo_complaint">Customer remark</label>
+        <textarea class="form-control" name="complaint" id="wo_complaint" rows="2" maxlength="3000" placeholder="e.g. Brake noise, AC not cooling, general service"><?= $booking ? html_escape((string) $booking['remarks']) : ''; ?></textarea>
+    </div>
+    <div class="okf">
+        <span class="mi" aria-hidden="true">speed</span>
+        <label for="wo_odo">Odometer in KMs *</label>
+        <input class="form-control" type="number" name="odometer_km" id="wo_odo" min="0" max="2000000" inputmode="numeric" required placeholder="e.g. 42150">
+    </div>
+    <div class="mb-3">
+        <?php $this->load->view('admin/work_orders/_fuel_gauge', array('value' => NULL, 'id' => 'wo_fuel')); ?>
+    </div>
+    <div class="okf">
+        <span class="mi" aria-hidden="true">event</span>
+        <label for="wo_eta">Expected delivery</label>
+        <input class="form-control" type="datetime-local" name="expected_delivery_at" id="wo_eta" value="<?= date('Y-m-d', strtotime('+1 day')); ?>T18:00">
+    </div>
+
+    <div class="ok-submit-bar">
+        <button class="btn btn-primary ok-submit" data-busy-text="Creating work order…">Create work order</button>
+    </div>
 <?= form_close(); ?>
 </div>
 <div class="col-lg-4">
@@ -163,6 +216,8 @@ $fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 
         lookup(true).then(function () {
             sel.value = String(r.vehicle_id);
             toggleCar();
+            if (r.fuel_type) { document.getElementById('wo_fuel_type').value = r.fuel_type; }
+            if (r.transmission) { document.getElementById('wo_transmission').value = r.transmission; }
             carHint.innerHTML = '<span class="badge bg-success">' + esc(r.plate) + '</span> ' + esc(r.car) + ' · ' + esc(r.name) + '. Fill in the check-in below.';
             var odo = document.querySelector('[name=odometer_km]');
             if (odo) { odo.focus(); }

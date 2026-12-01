@@ -62,7 +62,8 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
                 <?php endif; ?>
                 <br><span class="fw-semibold"><?= html_escape($wo['vehicle_number']); ?></span> · <?= html_escape(trim($wo['vehicle_make'].' '.$wo['vehicle_variant'])); ?>
                 <?php if ($wo['odometer_km'] !== NULL): ?> · <?= number_format((int) $wo['odometer_km']); ?> km<?php endif; ?>
-                <?php if ($wo['fuel_pct'] !== NULL): ?> · fuel <?= html_escape($fuel[(int) $wo['fuel_pct']] ?? ((int) $wo['fuel_pct'].'%')); ?><?php endif; ?>
+                <?php if ($wo['fuel_pct'] !== NULL): ?> · fuel <?= (int) $wo['fuel_pct']; ?>%<?php endif; ?>
+                <?php if (!empty($wo['fuel_type']) || !empty($wo['transmission'])): ?> · <?= html_escape(trim(ucfirst((string) ($wo['fuel_type'] ?? '')).' '.strtoupper((string) ($wo['transmission'] ?? '')))); ?><?php endif; ?>
             </div>
             <div class="small ymo-muted mt-1">
                 Opened <?= html_escape(date('d M Y, H:i', strtotime($wo['created_at']))); ?>
@@ -440,8 +441,11 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
                         <?php foreach (array('workshop' => 'Drive-in', 'pickup' => 'Our pick-up', 'doorstep' => 'Doorstep') as $k => $lbl): ?><option value="<?= $k; ?>" <?= $wo['booking_type'] === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?>
                     </select></div>
                 <div class="col-6"><label class="small ymo-muted">Odometer (km)</label><input class="form-control form-control-sm" type="number" min="0" name="odometer_km" value="<?= html_escape((string) $wo['odometer_km']); ?>"></div>
-                <div class="col-6"><label class="small ymo-muted">Fuel</label>
-                    <select class="form-select form-select-sm" name="fuel_pct"><?php foreach ($fuel as $v => $lbl): ?><option value="<?= $v; ?>" <?= (string) $wo['fuel_pct'] === (string) $v ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+                <div class="col-6"><label class="small ymo-muted">Fuel type</label>
+                    <select class="form-select form-select-sm" name="fuel_type"><option value="">—</option><?php foreach (array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['fuel_type'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+                <div class="col-6"><label class="small ymo-muted">Transmission</label>
+                    <select class="form-select form-select-sm" name="transmission"><option value="">—</option><?php foreach (array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['transmission'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+                <div class="col-12"><?php $this->load->view('admin/work_orders/_fuel_gauge', array('value' => $wo['fuel_pct'], 'id' => 'wo_fuel_edit')); ?></div>
                 <div class="col-6"><label class="small ymo-muted">Service advisor</label>
                     <select class="form-select form-select-sm" name="advisor_id"><option value="">—</option><?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $wo['advisor_id'] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?></select></div>
                 <div class="col-6"><label class="small ymo-muted">Bay</label><input class="form-control form-control-sm" name="bay" maxlength="20" value="<?= html_escape($wo['bay']); ?>"></div>
