@@ -82,13 +82,13 @@ return array(
 
                     'path'        => 'car-servicing-in-warje-pune',
 
-                    'street'      => 'Shelke Nagar, Warje',
+                    'street'      => 'Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata',
 
-                    'postal_code' => '411058',
+                    'postal_code' => '411041',
 
                     'gbp_url'     => 'https://share.google/lZb0ckzoHzb9NrFMV',
 
-                    'geo'         => array('latitude' => '18.4678025', 'longitude' => '73.786272'), // GBP pin, plus code FQ9P+4G
+                    'geo'         => array('latitude' => '18.4442872', 'longitude' => '73.8201239'), // workshop, plus code CRVC+P2 (Dhayari Phata). GBP is named "Warje"; its pin still needs moving here.
 
                     // Closed on Tuesday.
                     'opening_hours' => array('days' => array('Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '20:00'),

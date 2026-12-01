@@ -3633,7 +3633,7 @@ if (!function_exists('marketing_llms_txt')) {
         $lines[] = '';
         $lines[] = '## Workshops';
         $lines[] = '- Pune – Hinjewadi: Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi), Pune 411057. Open every day except Thursday, 9 AM–8 PM (Sunday from 8:30 AM). Page: '.marketing_canonical_url('best-car-services-hinjewadi-pune');
-        $lines[] = '- Pune – Warje: Shelke Nagar, Warje, Pune 411058. Open Monday and Wednesday–Sunday, 9 AM–8 PM (closed Tuesday). Serves Warje, Karve Nagar, Kothrud, Sinhagad Road, Narhe, Dhayari, Nanded City. Page: '.marketing_canonical_url('car-servicing-in-warje-pune');
+        $lines[] = '- Pune – Warje / Sinhagad Road: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune 411041. Open Monday and Wednesday–Sunday, 9 AM–8 PM (closed Tuesday). Serves Warje, Karve Nagar, Kothrud, Sinhagad Road, Narhe, Dhayari, Nanded City. Page: '.marketing_canonical_url('car-servicing-in-warje-pune');
         $lines[] = '- Indore and Nashik: doorstep service with free pick-up and drop. Pages: '.marketing_canonical_url('locations/indore').', '.marketing_canonical_url('locations/nashik');
         $lines[] = '';
         $lines[] = '## Key facts';

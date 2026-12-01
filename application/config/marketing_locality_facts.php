@@ -79,8 +79,8 @@ return array(
             'local_jobs'    => 'Executive sedan servicing, pre-trip inspections, and insurance-claim dent assessments.',
         ),
         'warje' => array(
-            'landmarks'     => 'Warje Malwadi, Karvenagar bridge, Shelke Nagar, and Sinhagad Road',
-            'drive_context' => 'Our Warje workshop is in Shelke Nagar, so pick-ups from Warje, Karve Nagar and Sinhagad Road are short local runs.',
+            'landmarks'     => 'Warje Malwadi, Karvenagar bridge, Dhayari Phata, and Sinhagad Road',
+            'drive_context' => 'Our workshop is at Dhayari Phata on Sinhagad Road, so pick-ups from Warje, Karve Nagar, Narhe and Dhayari are short local runs.',
             'local_jobs'    => 'Monsoon brake checks, AC servicing before summer, and clutch wear from Sinhagad Road and Chandni Chowk traffic.',
             'hours'         => 'Open Monday and Wednesday to Sunday, 9 AM–8 PM (closed Tuesday).',
         ),
