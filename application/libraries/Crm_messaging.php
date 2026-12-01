@@ -80,6 +80,31 @@ class Crm_messaging
         ));
     }
 
+    /** Free-form image by public https link with an optional caption (24h window only). */
+    public function send_whatsapp_image_link($to_e164, $link, $caption = '')
+    {
+        $phone_id = $this->_whatsapp_phone_id();
+        if (!$phone_id || !$this->_wa_token()) {
+            $this->last_error = 'WhatsApp messaging not configured (CRM_WHATSAPP_PHONE_NUMBER_ID / CRM_WHATSAPP_ACCESS_TOKEN).';
+            return array('ok' => FALSE, 'message_id' => NULL);
+        }
+        $to = $this->_wa_to($to_e164);
+        if ($to === '') {
+            return array('ok' => FALSE, 'message_id' => NULL);
+        }
+        $image = array('link' => (string) $link);
+        if ((string) $caption !== '') {
+            $image['caption'] = mb_substr((string) $caption, 0, 1024);
+        }
+        return $this->_post_messages($phone_id, array(
+            'messaging_product' => 'whatsapp',
+            'recipient_type'    => 'individual',
+            'to'                => $to,
+            'type'              => 'image',
+            'image'             => $image,
+        ));
+    }
+
     /**
      * Send an approved template (works outside the 24h customer-service window).
      *

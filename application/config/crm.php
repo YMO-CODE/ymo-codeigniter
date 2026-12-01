@@ -63,8 +63,17 @@ $config['crm_whatsapp_templates'] = array(
     ),
     // Google review ask with a "Write a Google review" link button
     // (https://www.yourmechaniconline.com/review/<workshop>).
+    // service_feedback is the Utility version; review_request_google (Marketing) is the
+    // fallback while it is in review or if Meta rejects it.
     'review_request' => array(
-        'name'       => getenv('YMO_WA_TPL_REVIEW_REQUEST') ?: 'review_request_google',
+        'name'       => getenv('YMO_WA_TPL_REVIEW_REQUEST') ?: 'service_feedback',
+        'lang'       => getenv('YMO_WA_TPL_LANG') ?: 'en',
+        'params'     => array('name', 'workshop_label'),
+        'url_button' => 'workshop',
+        'fallback'   => 'review_request_marketing',
+    ),
+    'review_request_marketing' => array(
+        'name'       => getenv('YMO_WA_TPL_REVIEW_REQUEST_MKT') ?: 'review_request_google',
         'lang'       => getenv('YMO_WA_TPL_LANG') ?: 'en',
         'params'     => array('name', 'workshop_label'),
         'url_button' => 'workshop',
@@ -82,6 +91,23 @@ $config['crm_whatsapp_templates'] = array(
         'lang'   => getenv('YMO_WA_TPL_LANG') ?: 'en',
         'params' => array('ref', 'msg'),
         'header' => 'image',
+    ),
+    // Utility replacements for service_update (a Marketing template: Meta drops those with
+    // error 131049 for many Indian numbers). If the new template is missing, not approved
+    // yet, or the send fails, Customer_notifier retries with `fallback`.
+    'inspection_report' => array(
+        'name'       => getenv('YMO_WA_TPL_INSPECTION_REPORT') ?: 'inspection_report',
+        'lang'       => getenv('YMO_WA_TPL_LANG') ?: 'en',
+        'params'     => array('ref', 'summary'),
+        'url_button' => 'token', // https://www.yourmechaniconline.com/check/{{1}}
+        'fallback'   => 'service_update',
+    ),
+    'job_update' => array(
+        'name'     => getenv('YMO_WA_TPL_JOB_UPDATE') ?: 'job_update',
+        'lang'     => getenv('YMO_WA_TPL_LANG') ?: 'en',
+        'params'   => array('ref', 'msg'),
+        'header'   => 'image',
+        'fallback' => 'service_update',
     ),
     // Job card invoice with a "Pay now" link to the UPI pay page (falls back to invoice_sent).
     'invoice_pay' => array(

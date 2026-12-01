@@ -75,14 +75,29 @@ class Customer_notifier
         $this->last_message_id = NULL;
         $context = isset($opts['context']) ? (string) $opts['context'] : 'notify.'.$event;
         $wa_error = NULL;
+        $sms_event = $event; // WhatsApp may switch to a fallback template; SMS keeps the original event
 
         $wa_on = !empty($opts['force_whatsapp'])
             ? $this->CI->crm_messaging->can_send_whatsapp()
             : $this->whatsapp_enabled();
         if ($wa_on) {
+            $map = (array) $this->CI->config->item('crm_whatsapp_templates');
+            $fallback = !empty($map[$event]['fallback']) ? (string) $map[$event]['fallback'] : '';
             $tpl = $this->_template_for($event);
+            if (!$tpl && $fallback !== '') {
+                $event = $fallback;
+                $fallback = '';
+                $tpl = $this->_template_for($event);
+            }
             if ($tpl) {
                 $res = $this->_send_whatsapp($mobile, $event, $tpl, $vars, $opts);
+                if (!$res['ok'] && $fallback !== '' && ($fb = $this->_template_for($fallback))) {
+                    log_message('error', sprintf('[wa] %s template=%s failed (%s), retrying with %s',
+                        $context, $tpl['name'], (string) $res['error'], $fb['name']));
+                    $event = $fallback;
+                    $tpl = $fb;
+                    $res = $this->_send_whatsapp($mobile, $event, $tpl, $vars, $opts);
+                }
                 if ($res['ok']) {
                     $this->last_channel = 'whatsapp';
                     $this->last_message_id = isset($res['message_id']) ? (string) $res['message_id'] : NULL;
@@ -100,8 +115,8 @@ class Customer_notifier
             return FALSE;
         }
 
-        $ok = $this->CI->sms_gateway->send_template($mobile, $event, $vars);
-        ymo_sms_log($context, $event, $mobile, $ok, $this->CI->sms_gateway);
+        $ok = $this->CI->sms_gateway->send_template($mobile, $sms_event, $vars);
+        ymo_sms_log($context, $sms_event, $mobile, $ok, $this->CI->sms_gateway);
         if ($ok) {
             $this->last_channel = 'sms';
             return TRUE;

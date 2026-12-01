@@ -53,7 +53,12 @@ $short = array('ok' => 'OK', 'soon' => 'Soon', 'now' => 'Now', 'na' => 'N/A');
     <?php if (!$can_edit): ?>
         <div class="mt-3 d-flex flex-wrap gap-2">
             <?php if ($insp['status'] === 'done' && $can_reopen): ?>
-                <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/inspection/send'), array('class' => 'd-inline')); ?>
+                <?php
+                $insp_confirm = $insp['sent_at']
+                    ? 'The report was already sent on '.date('j M, g:i A', strtotime($insp['sent_at'])).'. Send it again?'
+                    : '';
+                ?>
+                <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/inspection/send'), array('class' => 'd-inline insp-send-form', 'data-insp-confirm' => $insp_confirm)); ?>
                     <button class="btn btn-primary btn-sm"><span class="mi mi-sm mi-leading">send</span><?= $insp['sent_at'] ? 'Send again on WhatsApp' : 'Send to customer on WhatsApp'; ?></button>
                 <?= form_close(); ?>
             <?php endif; ?>
@@ -67,7 +72,30 @@ $short = array('ok' => 'OK', 'soon' => 'Soon', 'now' => 'Now', 'na' => 'N/A');
                 <?= form_close(); ?>
             <?php endif; ?>
         </div>
-        <?php if ($insp['sent_at']): ?><div class="small ymo-muted mt-2">Sent to the customer <?= date('j M, g:i A', strtotime($insp['sent_at'])); ?>.</div><?php endif; ?>
+        <?php if ($insp['sent_at']): ?>
+            <?php
+            $ws = isset($wa_status) && is_array($wa_status) ? $wa_status : NULL;
+            $ws_label = array('sent' => array('Sent, waiting for delivery', 'ymo-muted'), 'delivered' => array('Delivered', 'text-success'),
+                'read' => array('Read by the customer', 'text-success'), 'failed' => array('Not delivered', 'text-danger'));
+            $ws_code = $ws && $ws['status'] === 'failed' && preg_match('/\b(13\d{4})\b/', (string) $ws['error'], $m) ? $m[1] : '';
+            $ws_why = array(
+                '131049' => 'WhatsApp blocked it to limit business messages to this number. Copy the link and share it yourself, or ask the customer to message us first.',
+                '131026' => 'This number cannot receive WhatsApp messages. Copy the link and share it another way.',
+                '131047' => 'More than 24 hours since the customer last messaged us. Try again once the new template is approved.',
+            );
+            ?>
+            <div class="small mt-2">
+                <span class="ymo-muted">Sent to the customer <?= date('j M, g:i A', strtotime($insp['sent_at'])); ?>.</span>
+                <?php if ($ws && isset($ws_label[$ws['status']])): ?>
+                    <span class="fw-semibold <?= $ws_label[$ws['status']][1]; ?>"><span class="mi mi-sm mi-leading"><?= $ws['status'] === 'failed' ? 'error' : ($ws['status'] === 'sent' ? 'schedule' : 'done_all'); ?></span><?= $ws_label[$ws['status']][0]; ?></span>
+                    <?php if ($ws['status'] === 'failed'): ?>
+                        <div class="text-danger mt-1"><?= html_escape(isset($ws_why[$ws_code]) ? $ws_why[$ws_code] : ('WhatsApp error: '.mb_strimwidth((string) $ws['error'], 0, 160, '…'))); ?></div>
+                    <?php elseif ($ws['status'] === 'sent'): ?>
+                        <a href="" class="ms-1">Refresh</a>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 
@@ -229,5 +257,19 @@ $short = array('ok' => 'OK', 'soon' => 'Soon', 'now' => 'Now', 'na' => 'N/A');
         }, 150);
     });
     window.addEventListener('beforeunload', function () { if (Object.keys(pending).length) { flush(); } });
+})();
+</script>
+
+<script>
+(function () {
+    document.querySelectorAll('.insp-send-form').forEach(function (form) {
+        // Spinner, "Sending…" and the double-tap guard come from assets/js/admin-busy.js.
+        form.addEventListener('submit', function (e) {
+            var msg = form.getAttribute('data-insp-confirm');
+            if (msg && !form.hasAttribute('data-ymo-busy') && !window.confirm(msg)) {
+                e.preventDefault();
+            }
+        });
+    });
 })();
 </script>

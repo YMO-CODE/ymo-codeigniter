@@ -559,19 +559,31 @@ class Crm_campaign_model extends CI_Model
                 foreach (array_slice(array_pad($wa_params, (int) $wa_tpl['param_count'], ''), 0, (int) $wa_tpl['param_count']) as $p) {
                     $params[] = $this->_fill_wa_placeholders((string) $p, $r);
                 }
-                $res = $ci->crm_messaging->send_whatsapp_template(
-                    $r['mobile'], $wa_tpl['name'], $wa_tpl['language'], $params,
-                    $this->_campaign_wa_header($wa_tpl, $wa_cfg['header_link'])
-                );
+                // Inside the 24h customer-service window a normal message is free and is not
+                // subject to Meta's per-person marketing limit (error 131049) that templates hit.
+                $free_form = $this->_in_service_window($r['mobile']) && trim((string) ($wa_tpl['body_text'] ?? '')) !== '';
+                if ($free_form) {
+                    $text = $this->_render_wa_body((string) $wa_tpl['body_text'], $params)
+                        ."\n\nReply here to book or ask a question. Reply STOP to stop offers.";
+                    $hdr = $this->_campaign_wa_header($wa_tpl, $wa_cfg['header_link']);
+                    $res = ($hdr && $hdr['type'] === 'image')
+                        ? $ci->crm_messaging->send_whatsapp_image_link($r['mobile'], $hdr['link'], $text)
+                        : $ci->crm_messaging->send_whatsapp_text($r['mobile'], $text);
+                } else {
+                    $res = $ci->crm_messaging->send_whatsapp_template(
+                        $r['mobile'], $wa_tpl['name'], $wa_tpl['language'], $params,
+                        $this->_campaign_wa_header($wa_tpl, $wa_cfg['header_link'])
+                    );
+                }
                 $ok = $res['ok'];
                 $err = $ok ? '' : ($ci->crm_messaging->last_error() ?: 'WhatsApp send failed');
                 $ci->crm_wa_message_model->log(array(
                     'wa_message_id' => $res['message_id'],
                     'phone'         => $r['mobile'],
                     'direction'     => 'out',
-                    'kind'          => 'template',
+                    'kind'          => $free_form ? 'text' : 'template',
                     'template_name' => $wa_tpl['name'],
-                    'body'          => implode(' | ', $params),
+                    'body'          => ($free_form ? '[24h window, free-form] ' : '').implode(' | ', $params),
                     'context_type'  => 'campaign',
                     'context_id'    => (int) $campaign_id,
                     'status'        => $ok ? 'sent' : 'failed',
@@ -707,6 +719,24 @@ class Crm_campaign_model extends CI_Model
     }
 
     /** Media header for a WhatsApp campaign template (needs a public https link). */
+    /** TRUE when the customer messaged us within the last 23 hours (WhatsApp 24h window). */
+    protected function _in_service_window($mobile)
+    {
+        $ci = &get_instance();
+        $ci->load->model('crm_wa_message_model');
+        $at = $ci->crm_wa_message_model->last_inbound_at($mobile);
+        return $at && strtotime($at) > time() - 23 * 3600;
+    }
+
+    /** Template body with {{1}}, {{2}}… replaced by the filled-in values. */
+    protected function _render_wa_body($body, array $params)
+    {
+        return preg_replace_callback('/\{\{(\d+)\}\}/', function ($m) use ($params) {
+            $i = (int) $m[1] - 1;
+            return isset($params[$i]) ? (string) $params[$i] : '';
+        }, $body);
+    }
+
     protected function _campaign_wa_header(array $tpl, $link)
     {
         $type = (string) ($tpl['header_type'] ?? '');

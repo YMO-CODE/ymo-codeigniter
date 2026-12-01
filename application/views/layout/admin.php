@@ -101,6 +101,7 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= base_url('assets/js/ymo.js?v='.(int) @filemtime(FCPATH.'assets/js/ymo.js')); ?>"></script>
 <script src="<?= base_url('assets/js/admin-mobile.js?v='.(int) @filemtime(FCPATH.'assets/js/admin-mobile.js')); ?>"></script>
+<script src="<?= base_url('assets/js/admin-busy.js?v='.(int) @filemtime(FCPATH.'assets/js/admin-busy.js')); ?>"></script>
 <script>
 /* Any form that uploads a file: the button turns into "Uploading…" with a spinner and can't be
    pressed again until the next page loads. Skipped when another handler cancelled the submit

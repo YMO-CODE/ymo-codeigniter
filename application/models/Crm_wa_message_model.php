@@ -170,6 +170,27 @@ CREATE TABLE IF NOT EXISTS crm_wa_sources (
         return $out;
     }
 
+    /**
+     * Latest outbound template message to a phone (any of $templates) since a time:
+     * id, status (sent|delivered|read|failed), error, template_name, created_at. NULL if none.
+     */
+    public function latest_out($phone, array $templates, $since = NULL)
+    {
+        if (!$this->table_ready() || !$templates) {
+            return NULL;
+        }
+        $this->db->select('id, status, error, template_name, created_at, updated_at')
+            ->from(self::TABLE)
+            ->where('phone', crm_whatsapp_e164($phone))
+            ->where('direction', 'out')
+            ->where_in('template_name', $templates);
+        if ($since) {
+            $this->db->where('created_at >=', $since);
+        }
+        $row = $this->db->order_by('id', 'DESC')->limit(1)->get()->row_array();
+        return $row ?: NULL;
+    }
+
     /** Record a webhook delivery receipt; never downgrades read -> delivered. */
     public function apply_status($wa_message_id, $status, $error = '')
     {

@@ -434,7 +434,7 @@ class Bookings extends Admin_Controller
             $n = count($images);
             foreach ($images as $i => $f) {
                 $msg = $i === 0 ? ($text !== '' ? $text : 'Update on your car') : 'Photo '.($i + 1).' of '.$n;
-                $ok = $this->customer_notifier->notify($phone, 'service_update',
+                $ok = $this->customer_notifier->notify($phone, 'job_update',
                     array('ref' => $booking['reference'], 'msg' => $msg),
                     array('image' => $f['path'], 'booking_id' => (int) $booking['id'], 'admin_id' => (int) $this->admin['id'],
                           'force_whatsapp' => TRUE, 'sms_fallback' => FALSE, 'context' => 'admin.wa_service_update'));

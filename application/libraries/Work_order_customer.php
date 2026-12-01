@@ -363,7 +363,7 @@ class Work_order_customer
         $tmp = tempnam(sys_get_temp_dir(), 'wop').'.jpg';
         file_put_contents($tmp, $bytes);
         $n = $this->CI->customer_notifier;
-        $ok = $n->notify($phone, 'service_update', array('ref' => self::ref($wo), 'msg' => self::one_line($text, 600)), array(
+        $ok = $n->notify($phone, 'job_update', array('ref' => self::ref($wo), 'msg' => self::one_line($text, 600)), array(
             'image' => $tmp, 'booking_id' => (int) $wo['booking_id'] ?: NULL, 'admin_id' => (int) $admin_id,
             'force_whatsapp' => TRUE, 'sms_fallback' => FALSE, 'context' => 'admin.job_photo',
         ));

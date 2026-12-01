@@ -76,7 +76,22 @@ class Inspections extends Admin_Controller
             'can_edit' => $can_edit && $insp['status'] === 'draft',
             'can_reopen' => $can_edit && $insp['status'] === 'done',
             'report_url' => $this->_report_url($insp),
+            'wa_status'  => $this->_delivery($wo, $insp),
         ));
+    }
+
+    /** WhatsApp delivery receipt for the last report sent: status, error, template_name. */
+    protected function _delivery(array $wo, array $insp)
+    {
+        if (empty($insp['sent_at']) || empty($wo['customer_mobile'])) {
+            return NULL;
+        }
+        $this->load->model('crm_wa_message_model');
+        return $this->crm_wa_message_model->latest_out(
+            $wo['customer_mobile'],
+            array('inspection_report', 'service_update'),
+            date('Y-m-d H:i:s', strtotime($insp['sent_at']) - 120)
+        );
     }
 
     /** POST: reopen a completed inspection for changes. */
@@ -134,9 +149,11 @@ class Inspections extends Admin_Controller
             .'. See the full report: '.$this->_report_url($insp);
         $img = FCPATH.'assets/img/inspection-report.jpg';
         $n = $this->customer_notifier;
-        $ok = $n->notify($phone, 'service_update', array(
-            'ref' => Work_order_customer::ref($wo),
-            'msg' => Work_order_customer::one_line($msg, 600),
+        $ok = $n->notify($phone, 'inspection_report', array(
+            'ref'     => Work_order_customer::ref($wo),
+            'summary' => Crm_inspection_model::summary_line($counts),
+            'token'   => (string) $insp['token'],
+            'msg'     => Work_order_customer::one_line($msg, 600), // used by the service_update fallback
         ), array(
             'image' => is_file($img) ? $img : NULL, 'booking_id' => (int) $wo['booking_id'] ?: NULL, 'admin_id' => (int) $this->admin['id'],
             'force_whatsapp' => TRUE, 'sms_fallback' => FALSE, 'context' => 'admin.inspection',
