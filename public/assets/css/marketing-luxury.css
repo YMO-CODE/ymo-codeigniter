@@ -155,10 +155,7 @@
 /* Workshop */
 .lx-gallery { display: grid; grid-template-columns: 1fr; gap: 1rem; }
 .lx-gallery img { width: 100%; height: auto; display: block; border: 1px solid var(--lx-line); }
-@media (min-width: 992px) {
-  .lx-gallery { grid-template-columns: 1fr 1fr; }
-  .lx-gallery img:first-child { grid-column: 1 / -1; }
-}
+.lx-gallery img { aspect-ratio: 16 / 9; object-fit: cover; }
 
 /* Panels */
 .lx-panel { border: 1px solid var(--lx-line); padding: 2rem; height: 100%; background: var(--lx-bg-alt); }
