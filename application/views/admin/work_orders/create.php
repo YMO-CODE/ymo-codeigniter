@@ -179,17 +179,46 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     var mobile = document.getElementById('wo_mobile'), nameIn = document.getElementById('wo_name'), emailIn = document.getElementById('wo_email');
     var pick = document.getElementById('wo_vehicle_pick'), sel = document.getElementById('wo_vehicle_id'), newCar = document.getElementById('wo_vehicle_new');
     var note = document.getElementById('wo_note'), lookupUrl = <?= json_encode(admin_url('bookings/lookup')); ?>, last = '';
+    var fuelType = document.getElementById('wo_fuel_type'), trans = document.getElementById('wo_transmission');
+    var newPlateIn = document.getElementById('wo_vehicle_number');
     function toggleCar() { newCar.hidden = !pick.hidden && sel.value !== '0'; }
     sel.addEventListener('change', toggleCar);
+
+    // Values this page filled in by itself. When the mobile or car number changes they are
+    // cleared, so nothing from the previous customer or car is left behind. Anything the
+    // advisor typed or changed by hand is kept.
+    var auto = [];
+    function autofill(el, v) {
+        if (!el) { return; }
+        el.value = v == null ? '' : String(v);
+        auto.push({ el: el, v: el.value });
+    }
+    function clearAuto() {
+        auto.forEach(function (a) { if (a.el.value === a.v) { a.el.value = ''; } });
+        auto = [];
+    }
+    function resetCustomer() {
+        clearAuto();
+        last = '';
+        sel.innerHTML = '<option value="0">+ Add another car</option>';
+        pick.hidden = true;
+        note.innerHTML = '';
+        toggleCar();
+    }
+
+    var lookSeq = 0, lookTimer = null;
     function lookup(force) {
         var m = mobile.value.replace(/\D/g, '');
         if (m.length !== 10 || (m === last && !force)) { return Promise.resolve(); }
         last = m;
+        var my = ++lookSeq;
+        note.innerHTML = '<span class="ymo-muted">Checking ' + m + '…</span>';
         return fetch(lookupUrl + '?mobile=' + m, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
+            if (my !== lookSeq || mobile.value.replace(/\D/g, '') !== m) { return; } // number changed meanwhile
             sel.innerHTML = '';
             if (d.found) {
-                if (!nameIn.value) { nameIn.value = d.name || ''; }
-                if (!emailIn.value) { emailIn.value = d.email || ''; }
+                if (!nameIn.value) { autofill(nameIn, d.name || ''); }
+                if (!emailIn.value) { autofill(emailIn, d.email || ''); }
                 (d.vehicles || []).forEach(function (v) { var o = document.createElement('option'); o.value = v.id; o.textContent = v.label; sel.appendChild(o); });
                 note.innerHTML = '<span class="badge bg-success">Existing customer</span> <span class="ymo-muted">' + (d.vehicles || []).length + ' car(s) on file.</span>';
             } else {
@@ -198,9 +227,14 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
             var add = document.createElement('option'); add.value = '0'; add.textContent = '+ Add another car'; sel.appendChild(add);
             pick.hidden = !(d.found && (d.vehicles || []).length);
             toggleCar();
-        }).catch(function () {});
+        }).catch(function () { if (my === lookSeq) { last = ''; note.innerHTML = '<span class="text-danger small">Could not check this mobile. Check the connection.</span>'; } });
     }
-    mobile.addEventListener('input', function () { lookup(); });
+    mobile.addEventListener('input', function () {
+        var m = mobile.value.replace(/\D/g, '');
+        if (last !== '' && m !== last) { lookSeq++; resetCustomer(); }   // any edit drops the old customer at once
+        clearTimeout(lookTimer);
+        if (m.length === 10) { lookTimer = setTimeout(function () { lookup(); }, 150); }
+    });
     mobile.addEventListener('blur', function () { lookup(); });
 
     // ---- Find by car number (full or last digits) ----
@@ -208,16 +242,28 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     var newPlate = document.getElementById('wo_vehicle_number'), searchUrl = <?= json_encode(admin_url('job-cards/vehicle-search')); ?>;
     var timer = null, seq = 0;
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    var picked = null;
+    function dropPickedCar() {
+        if (!picked) { return; }
+        picked = null;
+        mobile.value = '';
+        resetCustomer();
+        carHint.textContent = '';
+    }
     function pickCar(r) {
         carRes.innerHTML = '';
+        resetCustomer();
         carQ.value = r.plate;
         mobile.value = r.mobile;
-        nameIn.value = r.name || '';
+        nameIn.value = '';
+        emailIn.value = '';
+        autofill(nameIn, r.name || '');
+        picked = r.plate;
         lookup(true).then(function () {
             sel.value = String(r.vehicle_id);
             toggleCar();
-            if (r.fuel_type) { document.getElementById('wo_fuel_type').value = r.fuel_type; }
-            if (r.transmission) { document.getElementById('wo_transmission').value = r.transmission; }
+            if (r.fuel_type && fuelType) { autofill(fuelType, r.fuel_type); }
+            if (r.transmission && trans) { autofill(trans, r.transmission); }
             carHint.innerHTML = '<span class="badge bg-success">' + esc(r.plate) + '</span> ' + esc(r.car) + ' · ' + esc(r.name) + '. Fill in the check-in below.';
             var odo = document.querySelector('[name=odometer_km]');
             if (odo) { odo.focus(); }
@@ -253,7 +299,7 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
             carHint.innerHTML = looksFull
                 ? '<span class="badge bg-info text-dark">New car</span> No car with ' + esc(q) + ' yet. Its number is filled in below; add the customer and model.'
                 : 'No car found for ' + esc(q) + '. Try more of the number, or add the customer and car below.';
-            if (looksFull && newPlate && !newPlate.value) { newPlate.value = q; }
+            if (looksFull && newPlate && !newPlate.value) { autofill(newPlate, q); }
         } else {
             carHint.textContent = list.length === 1 ? 'Tap the car to use it.' : list.length + ' cars match. Tap the right one.';
         }
@@ -261,7 +307,12 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     carQ.addEventListener('input', function () {
         clearTimeout(timer);
         var q = carQ.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (q.length < 3) { carRes.innerHTML = ''; return; }
+        if (picked !== null && q !== picked.replace(/[^A-Z0-9]/g, '')) { dropPickedCar(); }   // car number changed: old car's details go
+        if (newPlate && newPlate.value && newPlate.value !== q) {
+            auto = auto.filter(function (a) { if (a.el === newPlate && newPlate.value === a.v) { newPlate.value = ''; return false; } return true; });
+        }
+        seq++;
+        if (q.length < 3) { carRes.innerHTML = ''; carHint.textContent = ''; return; }
         timer = setTimeout(function () {
             var my = ++seq;
             fetch(searchUrl + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
