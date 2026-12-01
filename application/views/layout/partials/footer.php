@@ -42,7 +42,7 @@ $mail  = $ci->config->item('ymo_support_email');
                 <h6>Need a hand?</h6>
                 <p class="small mb-0">
                     Call <a href="tel:<?= html_escape(preg_replace('/[^+\d]/', '', $phone)); ?>"><?= html_escape($phone); ?></a>
-                    Mon–Sat, 9 AM to 8 PM. Roadside assistance available in serviceable areas.
+                    Mon–Sat, 9 AM to 8 PM, or message us on WhatsApp.
                 </p>
             </div>
         </div>
