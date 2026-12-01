@@ -45,7 +45,8 @@
                 </a>
                 <hr class="ymo-divider">
                 <p class="md-body-md mb-2"><span class="md-label-lg d-block mb-1">Phone</span><a href="tel:<?= html_escape(preg_replace('/[^+\d]/', '', $phone)); ?>"><?= html_escape($phone); ?></a></p>
-                <p class="md-body-md mb-0"><span class="md-label-lg d-block mb-1">Email</span><a href="mailto:<?= html_escape($email); ?>"><?= html_escape($email); ?></a></p>
+                <p class="md-body-md mb-2"><span class="md-label-lg d-block mb-1">Email</span><a href="mailto:<?= html_escape($email); ?>"><?= html_escape($email); ?></a></p>
+                <?php $__legal = function_exists('marketing_business_field') ? marketing_business_field('legal_entity', '') : ''; if ($__legal !== ''): ?><p class="md-body-md mb-0"><span class="md-label-lg d-block mb-1">Company</span>Your Mechanic Online is a brand of <?= html_escape($__legal); ?></p><?php endif; ?>
             </div>
         </div>
     </div>

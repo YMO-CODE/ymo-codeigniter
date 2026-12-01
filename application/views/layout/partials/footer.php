@@ -47,7 +47,7 @@ $mail  = $ci->config->item('ymo_support_email');
             </div>
         </div>
         <div class="ymo-footer-bottom d-flex justify-content-between flex-wrap">
-            <span>&copy; <?= date('Y'); ?> <?= html_escape($brand); ?>. All rights reserved.</span>
+            <span>&copy; <?= date('Y'); ?> <?= html_escape($brand); ?><?php $__legal = function_exists('marketing_business_field') ? marketing_business_field('legal_entity', '') : ''; if ($__legal !== '' && $__legal !== $brand): ?>, a brand of <?= html_escape($__legal); ?><?php endif; ?>. All rights reserved.</span>
             <span>Made with care.</span>
         </div>
     </div>
