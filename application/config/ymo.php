@@ -49,6 +49,8 @@ $config['ymochat_agent_name'] = trim((string) getenv('YMO_YMOCHAT_AGENT')) ?: 'S
 // for name, mobile, city and car so a lead is waiting for the morning team.
 $config['ymochat_offline_from'] = 23;
 $config['ymochat_offline_until'] = 9;
+// The midnight CRM summary goes to this one inbox only (everyone's follow-ups in one email).
+$config['crm_digest_to'] = trim((string) getenv('YMO_CRM_DIGEST_TO')) ?: 'contactus@yourmechaniconline.com';
 // Greeting sent automatically when someone arrives on the website (once per visit, 9 AM-8 PM,
 // not again if the team or this greeting wrote to them in the last 12 hours). Shown as "YMO".
 $config['ymochat_auto_greet'] = (getenv('YMO_YMOCHAT_GREET') === FALSE || trim((string) getenv('YMO_YMOCHAT_GREET')) !== '0');

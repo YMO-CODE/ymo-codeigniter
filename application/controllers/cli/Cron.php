@@ -164,9 +164,9 @@ class Cron extends CI_Controller
     }
 
     /**
-     * Midnight summary, one email per active admin who has something to do today:
-     * their overdue and today's follow-ups, plus new leads, unread WhatsApp and
-     * pending bookings for everyone.
+     * Midnight summary: ONE email to the contact-us inbox (config crm_digest_to) with
+     * everyone's overdue and today's follow-ups (each marked with who it is assigned to),
+     * plus new leads, unread WhatsApp and pending bookings.
      */
     public function digest()
     {
@@ -187,28 +187,29 @@ class Cron extends CI_Controller
             $team['unread'] = (int) $this->crm_wa_message_model->unread_count();
         }
 
-        $admins = $this->db->select('id, name, email')->where('is_active', 1)->where('email !=', '')->get('admin_users')->result_array();
-        $sent = 0;
-        foreach ($admins as $a) {
-            $tasks = $this->db->select('t.id, t.title, t.due_at, t.notes, t.priority, t.lead_id, l.mobile', FALSE)
-                ->from('crm_tasks t')->join('crm_leads l', 'l.id = t.lead_id', 'left')
-                ->where('t.status', 'pending')->where('t.assignee_admin_id', (int) $a['id'])
-                ->where('t.due_at <', $tomorrow)
-                ->order_by('t.priority', 'DESC')->order_by('t.due_at', 'ASC')->limit(200)->get()->result_array();
-            $overdue = array_values(array_filter($tasks, function ($t) use ($today) { return $t['due_at'] < $today; }));
-            $due_today = array_values(array_filter($tasks, function ($t) use ($today) { return $t['due_at'] >= $today; }));
-            if (!$tasks && !$team['new_leads'] && !$team['unread'] && !$team['pending_bookings']) {
-                continue;
-            }
-            $subject = 'Today in the CRM: '.count($due_today).' call'.(count($due_today) === 1 ? '' : 's')
-                .($overdue ? ', '.count($overdue).' overdue' : '').' · '.date('d M');
-            if ($this->mailer->send_view($a['email'], $subject, 'emails/crm_digest', array(
-                'admin' => $a, 'overdue' => $overdue, 'due_today' => $due_today, 'team' => $team, 'subject' => $subject,
-            ))) {
-                $sent++;
-            }
+        $to = trim((string) $this->config->item('crm_digest_to'));
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $this->_log('cron.digest skipped: no crm_digest_to address');
+            return;
         }
-        $this->_log('cron.digest sent='.$sent);
+        $tasks = $this->db->select('t.id, t.title, t.due_at, t.notes, t.priority, t.lead_id, l.mobile, a.name AS assignee', FALSE)
+            ->from('crm_tasks t')->join('crm_leads l', 'l.id = t.lead_id', 'left')
+            ->join('admin_users a', 'a.id = t.assignee_admin_id', 'left')
+            ->where('t.status', 'pending')->where('t.due_at <', $tomorrow)
+            ->order_by('t.priority', 'DESC')->order_by('t.due_at', 'ASC')->limit(300)->get()->result_array();
+        $overdue = array_values(array_filter($tasks, function ($t) use ($today) { return $t['due_at'] < $today; }));
+        $due_today = array_values(array_filter($tasks, function ($t) use ($today) { return $t['due_at'] >= $today; }));
+        if (!$tasks && !$team['new_leads'] && !$team['unread'] && !$team['pending_bookings']) {
+            $this->_log('cron.digest sent=0 (nothing to report)');
+            return;
+        }
+        $subject = 'Today in the CRM: '.count($due_today).' call'.(count($due_today) === 1 ? '' : 's')
+            .($overdue ? ', '.count($overdue).' overdue' : '').' · '.date('d M');
+        $ok = $this->mailer->send_view($to, $subject, 'emails/crm_digest', array(
+            'admin' => array('name' => 'team'), 'overdue' => $overdue, 'due_today' => $due_today, 'team' => $team,
+            'subject' => $subject, 'all_team' => TRUE,
+        ));
+        $this->_log('cron.digest to='.$to.' sent='.($ok ? 1 : 0));
     }
 
     public function purge_otp()
