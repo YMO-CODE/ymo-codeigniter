@@ -4490,7 +4490,7 @@ if (!function_exists('marketing_normalize_v2_spares_page_body')) {
             $cta_text = trim(html_entity_decode(strip_tags($cta_match[1]), ENT_QUOTES, 'UTF-8'));
         }
 
-        $tel_href = 'tel:+917823015407';
+        $tel_href = 'tel:+917558783868';
         if (preg_match('/href="(tel:[^"]+)"/i', $body, $tel_match)) {
             $tel_href = html_entity_decode($tel_match[1], ENT_QUOTES, 'UTF-8');
         }
