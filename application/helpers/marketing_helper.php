@@ -2623,6 +2623,12 @@ if (!function_exists('marketing_hero_context')) {
         if ($price !== NULL) {
             $badges[] = 'From ₹'.number_format($price);
         }
+        // Standing offer badge (config/marketing_business.php 'standing_offer'); not on luxury pages.
+        $offer_cfg = function_exists('marketing_business_config') ? marketing_business_config() : array();
+        if (!empty($offer_cfg['standing_offer']['show']) && !empty($offer_cfg['standing_offer']['badge'])
+            && strpos($path, 'luxury') === FALSE) {
+            $badges[] = (string) $offer_cfg['standing_offer']['badge'];
+        }
         if ($hero_type === 'service' || $hero_type === 'hub' || $hero_type === 'brand') {
             $badges[] = 'Same-day service';
         }

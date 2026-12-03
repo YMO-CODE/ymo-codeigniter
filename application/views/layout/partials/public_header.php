@@ -56,6 +56,7 @@ $bookings_url = ymo_booking_url('account/bookings');
 <?php if (!empty($city_hint)): ?>
     <?php $this->load->view('marketing/partials/city_hint_banner', array('city_hint' => $city_hint)); ?>
 <?php endif; ?>
+<?php $this->load->view('layout/partials/offer_strip', array('current' => $current)); ?>
 <?php $trust_badge = function_exists('marketing_site_trust_badge') ? marketing_site_trust_badge() : array('show' => FALSE); ?>
 <div class="ymo-topbar">
     <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">

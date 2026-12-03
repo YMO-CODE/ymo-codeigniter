@@ -35,6 +35,18 @@ return array(
 
     'payment_policy'   => 'For most bookings you pay when your car is delivered after the job is complete. If special-order parts or large repairs are needed, we may ask for an advance against the approved quote — UPI, card, and cash are accepted.',
 
+    // Standing offer shown in a strip at the top of every public page (hidden on luxury pages).
+    // Set 'show' to FALSE to turn it off everywhere.
+    'standing_offer'   => array(
+        'show'     => TRUE,
+        'label'    => 'Offer',
+        'text'     => 'FREE wheel alignment or FREE wiper blades with every car service',
+        'short'    => 'FREE wheel alignment or wiper blades with every service',
+        'cta'      => 'Claim on WhatsApp',
+        'badge'    => 'Free alignment or wipers',
+        'whatsapp' => 'Hi YMO, I would like to book a car service with the free wheel alignment or free wiper blades offer.',
+    ),
+
     'warranty_badge'   => 'Up to 6 months warranty on eligible service work',
 
     'warranty_summary' => 'Eligible periodic service and repair work includes a limited warranty on labour and on parts supplied by YMO, subject to fair use and proper maintenance. Claim with your booking reference and photos where helpful — we will inspect and resolve valid issues within a reasonable timeframe.',
