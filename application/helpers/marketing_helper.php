@@ -3127,6 +3127,12 @@ if (!function_exists('marketing_schema_graph')) {
                     $node['hasMap'] = $gbp;
                     $node['sameAs'] = array($gbp);
                 }
+                if (!empty($city_biz['opening_hours']['days'])) {
+                    $node['openingHoursSpecification'] = array(array(
+                        '@type' => 'OpeningHoursSpecification', 'dayOfWeek' => $city_biz['opening_hours']['days'],
+                        'opens' => $city_biz['opening_hours']['opens'], 'closes' => $city_biz['opening_hours']['closes'],
+                    ));
+                }
                 $graph[] = $node;
                 if (!empty($city_biz['branches']) && is_array($city_biz['branches'])) {
                     foreach ($city_biz['branches'] as $b_slug => $b) {

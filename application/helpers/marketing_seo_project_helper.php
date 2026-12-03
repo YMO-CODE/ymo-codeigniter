@@ -1341,8 +1341,8 @@ if (!function_exists('marketing_apply_keyword_targets_once')) {
         $city_name = $names[$city_slug] ?? '';
         $workshop = array(
             'pune'   => 'Our workshops are in Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi) and Dhayari Phata, Sinhagad Road (for Warje)',
-            'indore' => 'Your car is serviced at our Indore workshop',
-            'nashik' => 'Your car is serviced at our Nashik workshop',
+            'indore' => 'Your car is serviced at our Indore workshop, open every day from 9 AM to 9 PM',
+            'nashik' => 'Your car is serviced at our Nashik Road workshop on Wadala Road, behind Inox Theatre, Bodhale Nagar (open Monday to Saturday, 9:30 AM–7 PM)',
         );
         $link = function ($href, $text) {
             return '<a href="/'.html_escape(ltrim($href, '/')).'">'.$text.'</a>';
@@ -1369,6 +1369,11 @@ if (!function_exists('marketing_apply_keyword_targets_once')) {
             $page['meta_description'] = $c === 'pune'
                 ? 'Car service, car repair and multi-brand car garages in Pune. Workshops in Hinjewadi Phase 1 and Warje, free pick-up, WhatsApp updates, from ₹2,499.'
                 : ($garage_first ? 'Car garage and car service in '.$n : 'Car service and car garage in '.$n).'. Multi-brand car repair, AC, denting and more with free pick-up, WhatsApp updates and prices from ₹2,499.';
+            if ($c === 'pune') {
+                // GSC Dec 2026: "garage pune" / "car garage pune" lead the hub's queries.
+                $page = $lock($page, array('Car Garage & Car Service in Pune | From ₹2,499 | YMO', 'Car Garage & Car Service in Pune | YMO'));
+                $page['meta_description'] = 'Multi-brand car garage and car service in Pune. Periodic service from ₹2,499, AC, denting and repairs. Free pick-up, WhatsApp updates, free alignment or wipers.';
+            }
             $page['intro'] = 'A multi-brand car garage and car service center for '.$n.': periodic service, car repair, AC, denting and electrical work, with free pick-up and drop.';
             $page['quick_answer'] = 'Your Mechanic Online is a multi-brand car garage in '.$n.'. '.$workshop[$c].'. Free pick-up and drop, WhatsApp photo updates at every stage, and complete car service from ₹2,499.';
 
@@ -1508,9 +1513,20 @@ if (!function_exists('marketing_apply_keyword_targets_once')) {
         }
         $near = 'Looking for ';
 
+        // Complete car service, Pune (GSC Dec 2026: "servicing", "car service", "car servicing", "full service").
+        if ($path === 'services/complete-car-servicing') {
+            $page = $lock($page, array('Car Service & Full Car Servicing in Pune | From ₹2,499 | YMO', 'Full Car Service in Pune | From ₹2,499 | YMO'));
+            $page['meta_description'] = 'Full car service in Pune from ₹2,499: oil and filter change, brakes, AC filter, multi-point check. Free pick-up, WhatsApp photo updates, free alignment or wipers.';
+        }
+
         // Car AC (main city pages; area AC pages keep their own copy).
         if (preg_match('#^services/car-air-conditioner-servicing-in-(pune|indore|nashik)$#', $path)) {
             $page['h1'] = 'Car AC Repair & Service in '.$city_name;
+            if ($city_slug === 'pune') {
+                // GSC Dec 2026: "car ac repair near me", "car ac gas filling charges", "car ac service".
+                $page = $lock($page, array('Car AC Repair & Gas Refill in Pune | From ₹999 | YMO', 'Car AC Repair & Service in Pune | YMO'));
+                $page['meta_description'] = 'Car AC repair, service and gas filling in Pune from ₹999. Leak, compressor and cooling fixes at our Hinjewadi and Warje workshops. Free pick-up and drop.';
+            }
             $blog = $city_slug === 'pune'
                 ? ' Prices are broken down in our '.$link('blog/car-ac-service-cost-pune', 'car AC service cost guide').'.'
                 : '';
@@ -1524,6 +1540,11 @@ if (!function_exists('marketing_apply_keyword_targets_once')) {
 
         // Denting & painting.
         if ($path === $sp['denting']) {
+            if ($city_slug === 'pune') {
+                // GSC Dec 2026: "car denting painting", "car denting and painting pune", "denting painting".
+                $page = $lock($page, array('Car Denting & Painting in Pune | From ₹4,500/Panel | YMO', 'Car Denting & Painting in Pune | YMO'));
+                $page['meta_description'] = 'Car denting and painting in Pune from ₹4,500 per panel: dent repair, scratches, bumpers and colour-matched paint. Free pick-up and insurance claim help.';
+            }
             $blog = $city_slug === 'pune' ? $link('blog/car-denting-painting-cost-pune', 'denting and painting cost guide')
                 : $link('blog/car-denting-painting-cost-'.$city_slug, 'denting and painting cost guide');
             $page['body'] = ($page['body'] ?? '').marketing_kw_section('Car dent repair and painting in '.$city_name, array(

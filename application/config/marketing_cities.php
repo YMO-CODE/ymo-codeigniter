@@ -68,7 +68,7 @@ return array(
             'addressRegion'   => 'Madhya Pradesh',
             'addressCountry'  => 'IN',
         ),
-        'geo'        => array('latitude' => '22.7196', 'longitude' => '75.8577'),
+        'geo'        => array('latitude' => '22.7014375', 'longitude' => '75.9274375'),
         'geo_match'  => array(
             'cities'  => array('Indore'),
             'regions' => array('Madhya Pradesh'),
@@ -105,11 +105,12 @@ return array(
         'gbp_url'    => '',
         'address'    => array(
             '@type'           => 'PostalAddress',
+            'streetAddress'   => 'Wadala Road, Pujya Sri Sri Ravishankar Marg, near Prabhu Empire, behind Inox Theatre, Bodhale Nagar, Nashik Road',
             'addressLocality' => 'Nashik',
             'addressRegion'   => 'Maharashtra',
             'addressCountry'  => 'IN',
         ),
-        'geo'        => array('latitude' => '19.9975', 'longitude' => '73.7898'),
+        'geo'        => array('latitude' => '19.9777111', 'longitude' => '73.80524'),
         'geo_match'  => array(
             'cities' => array('Nashik', 'Nasik'),
         ),

@@ -73,4 +73,16 @@ return array(
     'tag/car-denting-and-painting/' => 'services/car-denting-and-painting-3000',
     'tag/car-denting-painting-pune' => 'services/car-denting-and-painting-3000',
     'tag/car-denting-painting-pune/' => 'services/car-denting-and-painting-3000',
+
+    // Old WordPress URLs still 404 in Search Console (Dec 2026)
+    'services/car-denting-and-painting-2400' => 'services/car-denting-and-painting-3000',
+    'services/car-denting-and-painting-2400/' => 'services/car-denting-and-painting-3000',
+    'the-best-mercedes-servicing-in-baner' => 'mercedes-car-service-in-pune',
+    'the-best-mercedes-servicing-in-baner/' => 'mercedes-car-service-in-pune',
+    'the-best-car-servicing-in-baner/top-mercedes-servicing-baner' => 'mercedes-car-service-in-pune',
+    'the-best-car-servicing-in-baner/top-mercedes-servicing-baner/' => 'mercedes-car-service-in-pune',
+    'bmw-servicing-in-viman-nagar' => 'bmw-car-service-in-pune',
+    'bmw-servicing-in-viman-nagar/' => 'bmw-car-service-in-pune',
+    'ql_services' => 'services',
+    'ql_services/' => 'services',
 );

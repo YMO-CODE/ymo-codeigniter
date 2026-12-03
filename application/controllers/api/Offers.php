@@ -10,6 +10,8 @@ class Offers extends CI_Controller
     {
         parent::__construct();
         $this->load->model('offer_model');
+        // JSON for the site widget only; keep it out of search results.
+        $this->output->set_header('X-Robots-Tag: noindex, nofollow');
     }
 
     /** GET /api/offers/active */

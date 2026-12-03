@@ -119,7 +119,11 @@ return array(
 
             'gbp_url'     => 'https://share.google/qfMNIc64TpYRRm0WP',
 
-            'geo'         => array('latitude' => '22.7196', 'longitude' => '75.8577'),
+            // Workshop pin from the Indore Business Profile (plus code PW2G+HX7). The profile has no street address yet.
+            'geo'         => array('latitude' => '22.7014375', 'longitude' => '75.9274375'),
+
+            // Indore Business Profile: open every day, 9 AM–9 PM.
+            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '21:00'),
 
         ),
 
@@ -127,11 +131,15 @@ return array(
 
             'name'        => 'Nashik',
 
-            'postal_code' => '422006',
+            'postal_code' => '422011',
 
             'gbp_url'     => 'https://share.google/bDyJTged7DRyDycXF',
 
-            'geo'         => array('latitude' => '19.9975', 'longitude' => '73.7898'),
+            // Workshop pin from the Nashik Business Profile (plus code XRH4+33).
+            'geo'         => array('latitude' => '19.9777111', 'longitude' => '73.80524'),
+
+            // Nashik Business Profile: Monday–Saturday 9:30 AM–7 PM, closed Sunday.
+            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'), 'opens' => '09:30', 'closes' => '19:00'),
 
         ),
 
