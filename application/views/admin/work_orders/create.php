@@ -1,6 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $fuel_types = array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG');
 $transmissions = array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT');
+$est_mode = isset($mode) && $mode === 'estimate';
 $guess = $booking ? strtolower(trim($booking['vehicle_variant'].' '.$booking['package_name'])) : '';
 $guess_fuel = '';
 foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== FALSE) { $guess_fuel = $k; break; } }
@@ -21,11 +22,15 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
 .ok-submit{width:100%;min-height:52px;border-radius:26px;font-size:1.05rem;font-weight:600}
 @media (max-width:767.98px){.ok-submit-bar{position:sticky;bottom:0;background:linear-gradient(rgba(255,255,255,0),#fff 30%);padding:1rem 0 .5rem;margin:0 -.25rem}}
 </style>
+<?php if ($est_mode): ?>
+<a href="<?= admin_url('estimates'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span>All estimates</a>
+<?php else: ?>
 <a href="<?= $booking && crm_can('bookings.manage') ? admin_url('bookings/'.(int) $booking['id']) : admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span><?= $booking ? 'Back to booking' : 'All work orders'; ?></a>
+<?php endif; ?>
 
 <div class="row g-3 mt-1">
 <div class="col-lg-8">
-<?= form_open(admin_url('job-cards/new'), array('class' => 'md-card-elevated', 'id' => 'wo-new')); ?>
+<?= form_open(admin_url($est_mode ? 'estimates/new' : 'job-cards/new'), array('class' => 'md-card-elevated', 'id' => 'wo-new')); ?>
     <?php if ($booking): ?>
         <input type="hidden" name="booking_id" value="<?= (int) $booking['id']; ?>">
         <h2 class="h5 mb-2"><span class="mi mi-leading">event_note</span>From booking <?= html_escape($booking['reference']); ?></h2>
@@ -95,8 +100,8 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     <div class="okf-row mt-2">
         <div class="okf">
             <span class="mi" aria-hidden="true">local_gas_station</span>
-            <label for="wo_fuel_type">Fuel type *</label>
-            <select class="form-select" name="fuel_type" id="wo_fuel_type" required>
+            <label for="wo_fuel_type">Fuel type<?= $est_mode ? '' : ' *'; ?></label>
+            <select class="form-select" name="fuel_type" id="wo_fuel_type" <?= $est_mode ? '' : 'required'; ?>>
                 <option value="">Select</option>
                 <?php foreach ($fuel_types as $k => $l): ?><option value="<?= $k; ?>" <?= $guess_fuel === $k ? 'selected' : ''; ?>><?= $l; ?></option><?php endforeach; ?>
             </select>
@@ -120,6 +125,7 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
             <?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $a['id'] === $me ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
         </select>
     </div>
+    <?php if (!$est_mode): ?>
     <div class="okf">
         <span class="mi" aria-hidden="true">work</span>
         <label for="wo_btype">Booking type *</label>
@@ -129,6 +135,7 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
             <option value="doorstep">Doorstep service</option>
         </select>
     </div>
+    <?php endif; ?>
     <div class="okf">
         <span class="mi" aria-hidden="true">warehouse</span>
         <label for="wo_ws">Department *</label>
@@ -143,38 +150,50 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     </div>
     <div class="okf">
         <span class="mi" aria-hidden="true">speed</span>
-        <label for="wo_odo">Odometer in KMs *</label>
-        <input class="form-control" type="number" name="odometer_km" id="wo_odo" min="0" max="2000000" inputmode="numeric" required placeholder="e.g. 42150">
+        <label for="wo_odo">Odometer in KMs<?= $est_mode ? '' : ' *'; ?></label>
+        <input class="form-control" type="number" name="odometer_km" id="wo_odo" min="0" max="2000000" inputmode="numeric" <?= $est_mode ? '' : 'required'; ?> placeholder="e.g. 42150">
     </div>
     <div class="mb-3">
         <?php $this->load->view('admin/work_orders/_fuel_gauge', array('value' => NULL, 'id' => 'wo_fuel')); ?>
     </div>
+    <?php if (!$est_mode): ?>
     <div class="okf">
         <span class="mi" aria-hidden="true">event</span>
         <label for="wo_eta">Expected delivery</label>
         <input class="form-control" type="datetime-local" name="expected_delivery_at" id="wo_eta" value="<?= date('Y-m-d', strtotime('+1 day')); ?>T18:00">
     </div>
+    <?php endif; ?>
 
     <div class="ok-submit-bar">
-        <button class="btn btn-primary ok-submit" data-busy-text="Creating work order…">Create work order</button>
+        <button class="btn btn-primary ok-submit" data-busy-text="<?= $est_mode ? 'Creating estimate…' : 'Creating work order…'; ?>"><?= $est_mode ? 'Create estimate' : 'Create work order'; ?></button>
     </div>
 <?= form_close(); ?>
 </div>
 <div class="col-lg-4">
     <div class="ymo-card">
         <h6 class="mb-1">How this works</h6>
+        <?php if ($est_mode): ?>
+        <ul class="small ymo-muted mb-0 ps-3">
+            <li>The estimate gets the next ES number and opens as Pending.</li>
+            <li>Add services and spare parts, then share the estimate link with the customer.</li>
+            <li>If the car has an open work order, the estimate is linked to it; approved items are copied there.</li>
+            <li>No open work order? "Approve with convert" opens one.</li>
+        </ul>
+        <?php else: ?>
         <ul class="small ymo-muted mb-0 ps-3">
             <li>The work order gets the next RO number and opens as a Draft.</li>
             <li>Add services and spare parts from Items on the next screen.</li>
             <li>Existing customers are matched by mobile; new ones get an account, like bookings.</li>
             <li>A work order from a booking moves the booking along: In progress when work starts, Completed when delivered.</li>
         </ul>
+        <?php endif; ?>
     </div>
 </div>
 </div>
 
 <?php if (!$booking): ?>
 <script>
+var EST_MODE = <?= $est_mode ? 'true' : 'false'; ?>;
 (function () {
     var mobile = document.getElementById('wo_mobile'), nameIn = document.getElementById('wo_name'), emailIn = document.getElementById('wo_email');
     var pick = document.getElementById('wo_vehicle_pick'), sel = document.getElementById('wo_vehicle_id'), newCar = document.getElementById('wo_vehicle_new');
@@ -272,21 +291,23 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     function render(q, list) {
         carRes.innerHTML = '';
         list.forEach(function (r) {
-            var row = document.createElement(r.open_wo ? 'a' : 'button');
+            var openLink = r.open_wo && !EST_MODE;
+            var row = document.createElement(openLink ? 'a' : 'button');
             row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2';
             var right = '';
-            if (r.open_wo) {
+            if (openLink) {
                 row.href = r.open_wo.url;
                 right = '<span class="badge bg-warning text-dark">Open ' + esc(r.open_wo.ro) + '</span>';
             } else {
                 row.type = 'button';
                 row.addEventListener('click', function () { pickCar(r); });
-                if (r.booking) { right = '<span class="badge bg-info text-dark">Booking ' + esc(r.booking.ref) + '</span>'; }
+                if (r.open_wo) { right = '<span class="badge bg-warning text-dark">Links to ' + esc(r.open_wo.ro) + '</span>'; }
+                else if (r.booking && !EST_MODE) { right = '<span class="badge bg-info text-dark">Booking ' + esc(r.booking.ref) + '</span>'; }
             }
             row.innerHTML = '<span><strong class="font-monospace">' + esc(r.plate) + '</strong> · ' + esc(r.car)
                 + '<br><span class="small ymo-muted">' + esc(r.name) + ' · ' + esc(r.mobile) + '</span></span>' + right;
             carRes.appendChild(row);
-            if (r.booking && !r.open_wo) {
+            if (r.booking && !r.open_wo && !EST_MODE) {
                 var b = document.createElement('a');
                 b.className = 'list-group-item list-group-item-action small text-primary';
                 b.href = r.booking.url;

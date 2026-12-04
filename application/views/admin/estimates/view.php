@@ -1,0 +1,211 @@
+<?php defined('BASEPATH') OR exit('No direct script access allowed');
+$S = Crm_estimate_model::STATUSES;
+$base = admin_url('estimates/'.(int) $est['id']);
+$edit = !empty($can_edit);
+$mobile = substr(preg_replace('/\D/', '', (string) $est['customer_mobile']), -10);
+$money = function ($v) { return '&#8377;'.number_format((float) $v, 2); };
+$num = function ($v) { return rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'); };
+$by_type = array('service' => array(), 'part' => array());
+foreach ($lines as $l) { $by_type[$l['type']][] = $l; }
+$st = $est['status'];
+$st_view = array(
+    'draft'     => array('more_horiz', 'Pending', '#e6a100'),
+    'sent'      => array('send', 'Estimate sent', '#1565c0'),
+    'refused'   => array('thumb_down', 'Refused', '#e53935'),
+    'approved'  => array('thumb_up', 'Approved', '#2e7d32'),
+    'converted' => array('task_alt', 'Converted', '#00897b'),
+);
+$sv = $st_view[$st];
+$st_at = $st === 'converted' ? $est['converted_at'] : (in_array($st, array('approved', 'refused'), TRUE) ? $est['responded_at'] : ($st === 'sent' ? $est['sent_at'] : $est['created_at']));
+$car = trim($est['vehicle_number'].' • '.$est['vehicle_make'].' • '.$est['vehicle_variant'], ' •');
+$wa_text = 'Hello '.$est['customer_name'].', here is the estimate '.$est['es_number'].' for your car '.$est['vehicle_number'].': '.Work_order_customer::rupees($est['grand_total']).'. Please open the link to see the details and approve: '.$link;
+$fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
+?>
+<div class="okw">
+<div class="okw-top">
+    <a class="okw-icon" href="<?= $est['work_order_id'] ? admin_url('job-cards/'.(int) $est['work_order_id']) : admin_url('estimates'); ?>" aria-label="Back"><span class="mi">arrow_back</span></a>
+    <h2><?= html_escape($est['es_number']); ?></h2>
+    <div class="okw-act">
+        <a class="okw-icon" href="<?= html_escape($link); ?>" target="_blank" rel="noopener" title="Open / print the customer's copy"><span class="mi">print</span></a>
+        <?php if ($edit && in_array($st, array('approved', 'converted'), TRUE)): ?>
+        <button class="okw-icon" type="button" data-bs-toggle="modal" data-bs-target="#esCopy" title="Copy to work order"><span class="mi">content_copy</span></button>
+        <?php endif; ?>
+        <?php if ($edit): ?>
+        <div class="dropdown">
+            <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><span class="mi">more_vert</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <?php if ($st !== 'draft' && $st !== 'converted'): ?><li><?= form_open($base.'/status'); ?><input type="hidden" name="to" value="draft"><button class="dropdown-item">Back to draft</button><?= form_close(); ?></li><?php endif; ?>
+                <?php if ($st !== 'converted'): ?><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Remove this estimate?');")); ?><button class="dropdown-item text-danger">Remove estimate</button><?= form_close(); ?></li><?php endif; ?>
+            </ul>
+        </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if (!empty($est['ro_number'])): ?>
+<div class="text-end mb-2"><a class="ok-rochip" href="<?= admin_url('job-cards/'.(int) $est['work_order_id']); ?>"><span class="mi">assignment</span><?= html_escape($est['ro_number']); ?></a></div>
+<?php endif; ?>
+
+<div class="okc">
+    <div class="ok-status">
+        <span class="mi ok-sico" style="color:<?= $sv[2]; ?>"><?= $sv[0]; ?></span>
+        <div><div class="ok-sl" style="color:<?= $sv[2]; ?>"><?= $sv[1]; ?></div><div class="ok-sd"><?= html_escape(date('D - d M Y h:i A', strtotime($st_at ?: $est['created_at']))); ?><?= $est['response_via'] === 'link' ? ' · by the customer' : ''; ?></div></div>
+    </div>
+</div>
+
+<div class="okc">
+    <div class="ok-cust">
+        <div class="ok-av"><?= html_escape(mb_strtoupper(mb_substr(trim($est['customer_name']) ?: '?', 0, 1))); ?></div>
+        <div class="flex-grow-1">
+            <div class="ok-cn"><?= html_escape($est['customer_name']); ?></div>
+            <div class="ok-cc"><?= html_escape($car); ?></div>
+        </div>
+    </div>
+    <?php if ($mobile !== ''): ?>
+    <div class="ok-chips">
+        <a class="c-call" href="tel:+91<?= $mobile; ?>"><span class="mi">call</span>Call</a>
+        <a class="c-sms" href="sms:+91<?= $mobile; ?>"><span class="mi">sms</span>SMS</a>
+        <a class="c-wa" href="https://wa.me/91<?= $mobile; ?>" target="_blank" rel="noopener"><span class="mi">chat</span>WhatsApp</a>
+    </div>
+    <?php endif; ?>
+    <div class="ok-kv">
+        <div class="ok-kvg"><div><div class="k">Odometer</div><div class="v"><?= $est['odometer_km'] !== NULL ? number_format((int) $est['odometer_km']).' KMs' : '--'; ?></div></div><div><div class="k">Fuel indicator</div><div class="v"><?= $fuel_txt; ?></div></div></div>
+        <?php if ($edit): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#esDetails" aria-label="Change"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
+    <div class="ok-kv">
+        <div class="ok-kvg"><div><div class="k">Customer remark</div><div class="v"><?= html_escape((string) $est['remark']) ?: '--'; ?></div></div></div>
+        <?php if ($edit): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#esDetails" aria-label="Change"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
+</div>
+
+<div class="ok-out mb-3">
+    <label for="esAdvisor">Supervisor</label>
+    <select id="esAdvisor" <?= $edit ? '' : 'disabled'; ?> data-url="<?= $base.'/update'; ?>">
+        <option value="">—</option>
+        <?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $est['advisor_id'] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
+    </select>
+</div>
+
+<div class="ok-link">
+    <span class="mi">calculate</span>
+    <div class="flex-grow-1"><div class="ok-lk-t">Estimate link</div><div class="ok-lk-s">Share it with the customer to get approval.</div></div>
+    <button class="okw-icon" type="button" id="esCopyLink" title="Copy link"><span class="mi">content_copy</span></button>
+    <a class="okw-icon" id="esShare" href="<?= $mobile !== '' ? 'https://wa.me/91'.$mobile.'?text='.rawurlencode($wa_text) : 'https://wa.me/?text='.rawurlencode($wa_text); ?>" target="_blank" rel="noopener" title="Share on WhatsApp"><span class="mi">share</span></a>
+</div>
+
+<?php foreach (array('service' => array('Services', 'Action • Deed • Effort'), 'part' => array('Spare parts', 'Spare parts • Electrical • Lubricants')) as $type => $hd):
+    $sub = 0.0; foreach ($by_type[$type] as $l) { if ((int) $l['selected']) { $sub += (float) $l['amount']; } } ?>
+<div class="okc" id="<?= $type; ?>s">
+    <div class="okc-h">
+        <div><div class="okc-t"><?= $hd[0]; ?></div><div class="okc-s"><?= $hd[1]; ?></div></div>
+        <?php if ($edit): ?><button type="button" class="ok-pill ok-fill" data-ok-pick="<?= $type; ?>"><span class="mi">add</span>Add</button><?php endif; ?>
+    </div>
+    <?php if ($by_type[$type]): ?>
+    <div class="mt-2">
+        <?php foreach ($by_type[$type] as $i => $l): $on = (int) $l['selected'] === 1; ?>
+        <div class="ok-line <?= $on ? '' : 'ok-off'; ?>">
+            <?php if ($edit): ?>
+            <?= form_open($base.'/lines/'.(int) $l['id'].'/toggle', array('class' => 'm-0')); ?><button class="ok-chk" title="<?= $on ? 'Leave out' : 'Include'; ?>"><span class="mi"><?= $on ? 'check_box' : 'check_box_outline_blank'; ?></span></button><?= form_close(); ?>
+            <?php else: ?><span class="ok-chk"><?= $i + 1; ?></span><?php endif; ?>
+            <div class="ok-ln">
+                <div class="ok-lt"><b><?= html_escape($l['name']); ?></b><span><?= $money($l['amount']); ?></span></div>
+                <div class="ok-ls"><?= $money($l['rate']); ?> * <?= $num($l['qty']); ?><?= (float) $l['discount_pct'] > 0 ? ' • '.$num($l['discount_pct']).'% off' : ''; ?><?= (float) $l['tax_pct'] > 0 ? ' • '.$num($l['tax_pct']).'% Tax '.((int) $l['tax_inclusive'] ? 'Incl.' : 'Excl.') : ''; ?></div>
+                <?php if ($l['wo_line_id'] && !empty($est['ro_number'])): ?><div class="ok-tag text-success">on <?= html_escape($est['ro_number']); ?></div><?php endif; ?>
+            </div>
+            <?php if ($edit): ?>
+            <div class="dropdown">
+                <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="More"><span class="mi">more_vert</span></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#" data-ok-edit="<?= html_escape(json_encode(array('id' => (int) $l['id'], 'type' => $l['type'], 'name' => $l['name'], 'description' => (string) $l['description'], 'rate' => (float) $l['rate'], 'qty' => (float) $l['qty'], 'discount_pct' => (float) $l['discount_pct'], 'tax_pct' => (float) $l['tax_pct'], 'tax_inclusive' => (int) $l['tax_inclusive']))); ?>">Edit</a></li>
+                    <li><?= form_open($base.'/lines/'.(int) $l['id'].'/delete', array('onsubmit' => "return confirm('Remove this item?');")); ?><button class="dropdown-item text-danger">Remove</button><?= form_close(); ?></li>
+                </ul>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+    </div>
+    <div class="ok-sub"><span>Subtotal</span><span><?= $money($sub); ?></span></div>
+    <?php endif; ?>
+</div>
+<?php endforeach; ?>
+
+<div class="okc"><div class="ok-total"><span>Estimated amount</span><span class="v"><?= $money($est['grand_total']); ?></span></div>
+    <?php if (count(array_filter($lines, function ($l) { return !(int) $l['selected']; }))): ?><div class="small ymo-muted mt-1">Unticked items are left out of the total and are not copied to the work order.</div><?php endif; ?>
+</div>
+
+<?php if ($edit): ?>
+<div class="ok-bar">
+    <?php if ($st !== 'converted'): ?>
+        <?php if ($st !== 'refused'): ?>
+        <?= form_open($base.'/status', array('style' => 'flex:0 0 3.1rem', 'onsubmit' => "return confirm('Customer refused this estimate?');")); ?><input type="hidden" name="to" value="refused"><button class="ok-btn ok-round" title="Refused"><span class="mi">thumb_down</span></button><?= form_close(); ?>
+        <?php endif; ?>
+        <?php if ($st === 'approved'): ?>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#esCopy"><span class="mi">move_down</span>Copy to work order</button>
+        <?php else: ?>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#esApprove"><span class="mi">thumb_up</span>Approved</button>
+        <?php endif; ?>
+    <?php else: ?>
+        <a class="ok-btn flex-grow-1" href="<?= admin_url('job-cards/'.(int) $est['work_order_id']); ?>"><span class="mi">assignment</span>Open <?= html_escape($est['ro_number'] ?: 'work order'); ?></a>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#esCopy"><span class="mi">sync</span>Copy changes</button>
+    <?php endif; ?>
+</div>
+
+<!-- Estimate approved? -->
+<div class="modal fade ok-dlg" id="esApprove" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header pb-1"><h5 class="modal-title">Estimate approved?</h5></div>
+    <div class="modal-body pt-1">Estimate will be marked approved by the customer. <strong>Approve with convert</strong> also copies the ticked items to <?= !empty($est['ro_number']) ? html_escape($est['ro_number']) : 'a work order (the car\'s open one, or a new one)'; ?>.</div>
+    <div class="modal-footer flex-column align-items-end gap-1 pt-0">
+        <?= form_open($base.'/approve'); ?><button class="btn btn-link">Estimate approved</button><?= form_close(); ?>
+        <?= form_open($base.'/approve'); ?><input type="hidden" name="convert" value="1"><button class="btn btn-link">Estimate approve with convert</button><?= form_close(); ?>
+        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
+    </div>
+</div></div></div>
+
+<!-- Copy to work order? -->
+<div class="modal fade ok-dlg" id="esCopy" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header pb-1"><h5 class="modal-title"><span class="mi mi-leading">content_copy</span>Copy to work order?</h5></div>
+    <div class="modal-body pt-1">Latest changes (services and spare parts) will be copied to <?= !empty($est['ro_number']) ? 'the linked work order '.html_escape($est['ro_number']) : 'the car\'s open work order, or a new one'; ?>. Unticked items that were copied before are taken off (unless already done).</div>
+    <div class="modal-footer pt-0">
+        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
+        <?= form_open($base.'/copy'); ?><button class="btn btn-link">Copy to work order</button><?= form_close(); ?>
+    </div>
+</div></div></div>
+
+<!-- Odometer / fuel / remark -->
+<div class="modal fade ok-dlg" id="esDetails" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <?= form_open($base.'/update'); ?>
+    <div class="modal-header pb-1"><h5 class="modal-title">Vehicle details</h5></div>
+    <div class="modal-body pt-2">
+        <div class="ok-grid2"><div class="ok-fld"><label>Odometer (KMs)</label><input type="number" min="0" name="odometer_km" value="<?= html_escape((string) $est['odometer_km']); ?>"></div>
+        <div class="ok-fld"><label>Fuel %</label><input type="number" min="0" max="100" name="fuel_pct" value="<?= html_escape((string) $est['fuel_pct']); ?>"></div></div>
+        <div class="ok-fld"><label>Customer remark</label><textarea name="remark" rows="3" maxlength="3000"><?= html_escape((string) $est['remark']); ?></textarea></div>
+    </div>
+    <div class="modal-footer pt-0"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button><button class="btn btn-link">Save</button></div>
+    <?= form_close(); ?>
+</div></div></div>
+
+<?php $this->load->view('admin/work_orders/_item_picker', array('base' => $base, 'noun' => 'Estimate')); ?>
+<?php endif; ?>
+</div>
+
+<script>
+(function () {
+    var csrfName = <?= json_encode($this->security->get_csrf_token_name()); ?>;
+    function csrf() { var i = document.querySelector('input[name="' + csrfName + '"]'); return i ? i.value : ''; }
+    function post(url, data) {
+        var fd = new FormData(); fd.append(csrfName, csrf());
+        Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d.csrf) { document.querySelectorAll('input[name="' + csrfName + '"]').forEach(function (i) { i.value = d.csrf; }); } return d; });
+    }
+    var adv = document.getElementById('esAdvisor');
+    if (adv && !adv.disabled) { adv.addEventListener('change', function () { post(adv.getAttribute('data-url'), { advisor_id: adv.value }); }); }
+    var link = <?= json_encode($link); ?>, status = <?= json_encode($st); ?>, statusUrl = <?= json_encode($base.'/status'); ?>, canEdit = <?= $edit ? 'true' : 'false'; ?>;
+    function markSent() { if (canEdit && status === 'draft') { status = 'sent'; post(statusUrl, { to: 'sent' }); } }
+    var c = document.getElementById('esCopyLink');
+    if (c) { c.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { c.querySelector('.mi').textContent = 'check'; }).catch(function () { window.prompt('Copy the link', link); }); markSent(); }); }
+    var s = document.getElementById('esShare');
+    if (s) { s.addEventListener('click', markSent); }
+})();
+</script>

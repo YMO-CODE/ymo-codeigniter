@@ -40,6 +40,7 @@ $groups['Sales'] = $g;
 $g = array();
 if ($can('bookings.view') && $can('bookings.manage')) { $g[] = $item('bookings', 'event_note', 'Bookings', admin_nav_active('bookings')); }
 if ($can('bookings.view')) { $g[] = $item('job-cards', 'assignment', 'Work orders', admin_nav_active('job-cards') || admin_nav_active('work-orders')); }
+if ($can('bookings.view')) { $g[] = $item('estimates', 'calculate', 'Estimates', admin_nav_active('estimates')); }
 if ($crm && crm_can('technicians.manage')) { $g[] = $item('technicians', 'engineering', 'Technicians', admin_nav_active('technicians')); }
 if ($can('catalogue.view')) { $g[] = $item('catalogue', 'inventory_2', 'Items', admin_nav_active('catalogue')); }
 if ($can('catalogue.edit')) { $g[] = $item('inspection-points', 'fact_check', 'Inspection points', admin_nav_active('inspection-points')); }

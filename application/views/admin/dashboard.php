@@ -75,6 +75,7 @@ $sales = !empty($show_sales) && $crm;
     <?php
     $quick = array();
     if ($can('bookings.edit')) {
+        $quick[] = array('estimates', 'calculate', 'Estimate', 'red');
         $quick[] = array('work-orders/new', 'assignment_add', 'Work order', 'blue');
         if ($can('bookings.manage')) { $quick[] = array('bookings/new', 'event_available', 'Booking', 'yellow'); }
     }

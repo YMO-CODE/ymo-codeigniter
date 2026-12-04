@@ -209,6 +209,8 @@ class Work_orders extends Admin_Controller
             'tech_list'   => $this->crm_technician_model->all(TRUE),
             'photos'      => $this->crm_work_order_model->photos($id),
             'estimates'   => $this->crm_work_order_model->estimates($id),
+            'es_list'     => $this->_estimates_for($id),
+            'status_log'  => $this->_status_log($id),
             'invoice'     => $this->_billing('for_work_order', $id),
             'invoices'    => $this->_billing('all_for_work_order', $id),
             'pay_accounts'=> $this->_billing('accounts'),
@@ -297,19 +299,19 @@ class Work_orders extends Admin_Controller
             'type'            => $item ? $item['type'] : $type,
             'catalog_item_id' => $item ? (int) $item['id'] : NULL,
             'name'            => mb_substr($name, 0, 255),
-            'description'     => $item && $item['description'] !== NULL && trim((string) $this->input->post('name')) === '' ? $item['description'] : NULL,
+            'description'     => $this->input->post('description') !== NULL ? (trim((string) $this->input->post('description')) ?: NULL) : ($item && $item['description'] !== NULL && trim((string) $this->input->post('name')) === '' ? $item['description'] : NULL),
             'qty'             => max(0.01, (float) ($this->input->post('qty') ?: 1)),
             'rate'            => $rate !== NULL && $rate !== '' ? max(0, (float) $rate) : (float) ($item['rate'] ?? 0),
             'discount_pct'    => min(100, max(0, (float) $this->input->post('discount_pct'))),
             'tax_pct'         => $tax !== NULL && $tax !== '' ? max(0, (float) $tax) : (float) ($item['tax_pct'] ?? 0),
             'tax_inclusive'   => $this->input->post('tax_inclusive') !== NULL ? ($this->input->post('tax_inclusive') === '0' ? 0 : 1) : (int) ($item['tax_inclusive'] ?? 1),
             'technician_id'   => (int) $this->input->post('technician_id') ?: NULL,
-            'approval'        => $this->input->post('ask_customer') ? 'pending' : 'approved',
+            'approval'        => $this->input->post('ask_customer') || $this->input->post('approval') === 'pending' ? 'pending' : 'approved',
         );
         $this->crm_work_order_model->add_line($id, $line, (int) $this->admin['id']);
         $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'line', 'Added '.$line['type'].': '.$line['name'].($line['approval'] === 'pending' ? ' (waiting for customer OK)' : ''));
         $this->flash('success', 'Added '.$line['name'].'.');
-        redirect(admin_url('job-cards/'.$id).'#lines');
+        redirect(admin_url('job-cards/'.$id).'#'.$line['type'].'s');
     }
 
     /** POST: change qty / rate / discount / tax / technician of a line. */
@@ -331,6 +333,9 @@ class Work_orders extends Admin_Controller
             'tax_inclusive' => $this->input->post('tax_inclusive') === '0' ? 0 : 1,
             'technician_id' => (int) $this->input->post('technician_id') ?: NULL,
         );
+        if ($this->input->post('description') !== NULL) {
+            $patch['description'] = trim((string) $this->input->post('description')) ?: NULL;
+        }
         $appr = (string) $this->input->post('approval');
         if (isset(Crm_work_order_model::APPROVAL[$appr]) && $appr !== $cur['approval']) {
             $patch['approval'] = $appr;
@@ -340,7 +345,7 @@ class Work_orders extends Admin_Controller
         $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'line', 'Changed '.$patch['name']
             .(isset($patch['approval']) ? ' → '.Crm_work_order_model::APPROVAL[$patch['approval']] : ''));
         $this->flash('success', 'Saved '.$patch['name'].'.');
-        redirect(admin_url('job-cards/'.$id).'#lines');
+        redirect(admin_url('job-cards/'.$id).'#'.$cur['type'].'s');
     }
 
     public function line_delete($id, $line_id)
@@ -369,7 +374,7 @@ class Work_orders extends Admin_Controller
             $this->crm_work_order_model->set_line_done($id, $line_id, $done, (int) $this->admin['id']);
             $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'line', ($done ? 'Done: ' : 'Not done: ').$cur['name']);
         }
-        redirect(admin_url('job-cards/'.$id).'#lines');
+        redirect(admin_url('job-cards/'.$id).'#'.($cur ? $cur['type'].'s' : 'services'));
     }
 
     /** POST to=status. Moves the linked booking along too (in progress / completed). */
@@ -378,6 +383,13 @@ class Work_orders extends Admin_Controller
         $this->require_perm('bookings.edit');
         $this->_post_only();
         $wo = $this->_wo_or_404($id);
+        if ($this->input->post('to') === 'in_progress' && trim((string) $this->input->post('expected_delivery_at')) !== '') {
+            $eta = $this->_datetime_or_null('expected_delivery_at');
+            if ($eta && $eta !== $wo['expected_delivery_at']) {
+                $this->crm_work_order_model->update($id, array('expected_delivery_at' => $eta));
+                $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', 'Expected delivery '.date('d M, h:i A', strtotime($eta)));
+            }
+        }
         $this->load->library('work_order_flow');
         list($ok, $msg, $level) = $this->work_order_flow->change(
             $wo, (string) $this->input->post('to'), mb_substr(trim((string) $this->input->post('note')), 0, 200), (int) $this->admin['id']
@@ -398,6 +410,124 @@ class Work_orders extends Admin_Controller
             $this->flash('success', 'Note added.');
         }
         redirect(admin_url('job-cards/'.$id).'#activity');
+    }
+
+    /**
+     * POST advisor_id and/or technicians[] (+ techs_sent=1): the Supervisor / Assigned to boxes
+     * at the top of the work order. Works at any stage. JSON for fetch(), redirect otherwise.
+     */
+    public function assign($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $changes = array();
+        if ($this->input->post('advisor_id') !== NULL) {
+            $adv = (int) $this->input->post('advisor_id') ?: NULL;
+            if ((int) $wo['advisor_id'] !== (int) $adv) {
+                $this->crm_work_order_model->update($id, array('advisor_id' => $adv));
+                $name = '';
+                foreach ($this->admin_model->list_active() as $a) {
+                    if ((int) $a['id'] === (int) $adv) { $name = $a['name']; }
+                }
+                $changes[] = 'Supervisor '.($name !== '' ? $name : 'removed');
+            }
+        }
+        if ($this->input->post('techs_sent')) {
+            $before = array_map('intval', array_column($this->crm_work_order_model->technicians($id), 'id'));
+            $after = $this->crm_work_order_model->set_technicians($id, (array) $this->input->post('technicians'));
+            sort($before);
+            sort($after);
+            if ($before !== $after) {
+                $names = array_column($this->crm_work_order_model->technicians($id), 'name');
+                $changes[] = 'Assigned to '.($names ? implode(', ', $names) : 'nobody');
+            }
+        }
+        if ($changes) {
+            $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', implode(' · ', $changes));
+        }
+        if ($this->input->is_ajax_request()) {
+            return $this->_json(array('ok' => TRUE, 'msg' => $changes ? implode(' · ', $changes) : 'No change'));
+        }
+        $this->flash('success', $changes ? implode(' · ', $changes).'.' : 'Nothing changed.');
+        redirect(admin_url('job-cards/'.$id));
+    }
+
+    /** POST: some of the job fields (the pencil dialogs). Only fields that are posted change. */
+    public function field($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $workshops = ymo_review_workshops();
+        $p = function ($k) { return $this->input->post($k); };
+        $d = array();
+        if ($p('odometer_km') !== NULL) { $d['odometer_km'] = $this->_int_or_null('odometer_km'); }
+        if ($p('fuel_pct') !== NULL) { $v = $this->_int_or_null('fuel_pct'); $d['fuel_pct'] = $v === NULL ? NULL : min(100, $v); }
+        if ($p('fuel_type') !== NULL && in_array($p('fuel_type'), array('', 'petrol', 'diesel', 'cng', 'electric', 'hybrid', 'lpg'), TRUE)) { $d['fuel_type'] = (string) $p('fuel_type'); }
+        if ($p('transmission') !== NULL && in_array($p('transmission'), array('', 'mt', 'at', 'amt', 'cvt', 'dct'), TRUE)) { $d['transmission'] = (string) $p('transmission'); }
+        if ($p('lpo_number') !== NULL) {
+            $d['lpo_number'] = mb_substr(trim((string) $p('lpo_number')), 0, 40);
+            $d['lpo_date'] = $p('lpo_date') ? date('Y-m-d', strtotime($p('lpo_date'))) : NULL;
+            $d['lpo_amount'] = $p('lpo_amount') !== '' && $p('lpo_amount') !== NULL ? round((float) $p('lpo_amount'), 2) : NULL;
+        }
+        if ($p('complaint') !== NULL) { $d['complaint'] = trim((string) $p('complaint')) ?: NULL; }
+        if ($p('instructions') !== NULL) { $d['instructions'] = trim((string) $p('instructions')) ?: NULL; }
+        if ($p('tags') !== NULL) { $d['tags'] = Crm_work_order_model::join_tags($p('tags')); }
+        if ($p('expected_delivery_at') !== NULL) { $d['expected_delivery_at'] = $this->_datetime_or_null('expected_delivery_at'); }
+        if ($p('workshop') !== NULL && isset($workshops[$p('workshop')])) { $d['workshop'] = (string) $p('workshop'); }
+        if ($p('booking_type') !== NULL && in_array($p('booking_type'), array('workshop', 'pickup', 'doorstep'), TRUE)) { $d['booking_type'] = (string) $p('booking_type'); }
+        if ($p('notify_sent') !== NULL) { $d['notify_customer'] = $p('notify_customer') ? 1 : 0; }
+        $labels = array('odometer_km' => 'Odometer', 'fuel_pct' => 'Fuel', 'fuel_type' => 'Fuel type', 'transmission' => 'Transmission', 'lpo_number' => 'LPO', 'complaint' => 'Customer remark', 'instructions' => 'Workshop instruction', 'tags' => 'Tags', 'expected_delivery_at' => 'Expected delivery', 'workshop' => 'Workshop', 'booking_type' => 'Booking type', 'notify_customer' => 'WhatsApp updates');
+        $changes = array();
+        foreach ($d as $k => $v) {
+            if ((string) ($wo[$k] ?? '') !== (string) $v && !($k === 'expected_delivery_at' && substr((string) $wo[$k], 0, 16) === substr((string) $v, 0, 16))) {
+                $changes[] = $labels[$k] ?? $k;
+            }
+        }
+        if ($changes) {
+            $this->crm_work_order_model->update($id, $d);
+            $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', 'Updated: '.implode(', ', array_unique($changes)));
+        }
+        $this->flash('success', $changes ? 'Saved.' : 'Nothing changed.');
+        redirect(admin_url('job-cards/'.$id).($this->input->post('back') ? '#'.preg_replace('/[^a-z_-]/', '', (string) $this->input->post('back')) : ''));
+    }
+
+    /** POST kind=assets|issues, text: add one plain-text item. */
+    public function item_add($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $kind = $this->input->post('kind') === 'issues' ? 'issues' : 'assets';
+        $items = Crm_work_order_model::split_list($wo[$kind] ?? '');
+        $new = array();
+        foreach (preg_split('/\r?\n/', (string) $this->input->post('text')) as $t) {
+            if (trim($t) !== '') { $new[] = $t; }
+        }
+        if ($new) {
+            $this->crm_work_order_model->update($id, array($kind => Crm_work_order_model::join_list(array_merge($items, $new))));
+            $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', ($kind === 'issues' ? 'Issue' : 'Asset').' added: '.implode(', ', $new));
+        }
+        redirect(admin_url('job-cards/'.$id).'#'.$kind);
+    }
+
+    /** POST kind=assets|issues, i=index: remove one item. */
+    public function item_remove($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $kind = $this->input->post('kind') === 'issues' ? 'issues' : 'assets';
+        $items = Crm_work_order_model::split_list($wo[$kind] ?? '');
+        $i = (int) $this->input->post('i');
+        if (isset($items[$i])) {
+            $gone = $items[$i];
+            unset($items[$i]);
+            $this->crm_work_order_model->update($id, array($kind => Crm_work_order_model::join_list($items)));
+            $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', ($kind === 'issues' ? 'Issue' : 'Asset').' removed: '.$gone);
+        }
+        redirect(admin_url('job-cards/'.$id).'#'.$kind);
     }
 
     /** POST multipart photos[] + kind: the advisor adds photos (same storage as the technicians' phones). */
@@ -635,13 +765,15 @@ class Work_orders extends Admin_Controller
     {
         $this->require_perm('bookings.view');
         $type = $this->input->get('type') === 'part' ? 'part' : 'service';
-        $res = $this->crm_catalog_model->page($type, (string) $this->input->get('q'), '', 15, 0);
+        $res = $this->crm_catalog_model->page($type, (string) $this->input->get('q'), '', 60, 0);
         $out = array();
         foreach ($res['rows'] as $r) {
             $out[] = array(
                 'id'            => (int) $r['id'],
                 'name'          => $r['name'],
                 'code'          => $r['code'],
+                'category'      => (string) $r['category'],
+                'description'   => (string) $r['description'],
                 'rate'          => $r['rate'] === NULL ? NULL : (float) $r['rate'],
                 'tax_pct'       => $r['tax_pct'] === NULL ? NULL : (float) $r['tax_pct'],
                 'tax_inclusive' => (int) $r['tax_inclusive'],
@@ -651,6 +783,30 @@ class Work_orders extends Admin_Controller
     }
 
     // --- helpers -----------------------------------------------------------
+
+    protected function _estimates_for($id)
+    {
+        $this->load->model('crm_estimate_model');
+        return $this->crm_estimate_model->ensure_schema() ? $this->crm_estimate_model->for_work_order($id) : array();
+    }
+
+    /** Status changes, oldest first, for the Status timeline. */
+    protected function _status_log($id)
+    {
+        $out = array();
+        foreach (array_reverse($this->crm_work_order_model->events($id, 300)) as $e) {
+            if (in_array($e['type'], array('created', 'status', 'invoice', 'estimate', 'payment'), TRUE)) {
+                $out[] = $e;
+            }
+        }
+        return $out;
+    }
+
+    protected function _json(array $d)
+    {
+        $d['csrf'] = $this->security->get_csrf_hash();
+        $this->output->set_content_type('application/json')->set_output(json_encode($d));
+    }
 
     protected function _wo_or_404($id)
     {

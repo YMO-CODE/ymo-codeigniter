@@ -397,6 +397,7 @@ function renderJob() {
     (j.advisor ? '<div class="mut">' + t('advisor') + ': ' + esc(j.advisor) + '</div>' : '') + '</div>';
   if (j.closed) { b += '<div class="banner err">' + t('closed') + '</div>'; }
   if (j.complaint) { b += '<h2>' + t('complaint') + '</h2><div class="card">' + esc(j.complaint).replace(/\n/g, '<br>') + '</div>'; }
+  if (j.issues && j.issues.length) { b += '<h2>Issues</h2><div class="card">' + j.issues.map(esc).join('<br>') + '</div>'; }
   if (j.instructions) { b += '<h2>' + t('instructions') + '</h2><div class="card" style="background:#fff8e1">' + esc(j.instructions).replace(/\n/g, '<br>') + '</div>'; }
 
   // status buttons

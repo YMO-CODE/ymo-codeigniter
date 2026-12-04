@@ -219,6 +219,8 @@ class Crm_work_order_model extends CI_Model
             array(self::T, 'tags', "VARCHAR(255) NOT NULL DEFAULT '' AFTER `notify_customer`"),
             array(self::T, 'fuel_type', "VARCHAR(12) NOT NULL DEFAULT '' AFTER `fuel_pct`"),
             array(self::T, 'transmission', "VARCHAR(6) NOT NULL DEFAULT '' AFTER `fuel_type`"),
+            array(self::T, 'assets', 'TEXT NULL AFTER `complaint`'),
+            array(self::T, 'issues', 'TEXT NULL AFTER `assets`'),
             array(self::T_EVENTS, 'technician_id', 'INT UNSIGNED NULL AFTER `admin_id`'),
             array(self::T_EVENTS, 'client_uid', 'VARCHAR(40) NULL AFTER `detail`, ADD UNIQUE KEY `uq_woe_uid` (`client_uid`)'),
         );
@@ -334,6 +336,21 @@ class Crm_work_order_model extends CI_Model
             }
         }
         return array_slice($out, 0, 8);
+    }
+
+    /**
+     * Assets (things the customer left in the car) and Issues (what the customer says is broken
+     * or needs testing): plain text, one item per line.
+     */
+    public static function split_list($s)
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $s)), 'strlen'));
+    }
+
+    public static function join_list(array $items)
+    {
+        $items = array_slice(array_values(array_filter(array_map(function ($t) { return mb_substr(trim(preg_replace('/\s+/', ' ', (string) $t)), 0, 200); }, $items), 'strlen')), 0, 50);
+        return $items ? implode("\n", $items) : NULL;
     }
 
     public static function join_tags($s)

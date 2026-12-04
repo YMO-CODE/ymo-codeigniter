@@ -92,6 +92,26 @@ if (ymo_is_admin_host_request()) {
     $route['work-orders'] = 'admin/work_orders/index';
     $route['work-orders/new'] = 'admin/work_orders/create';
     $route['work-orders/(:num)'] = 'admin/work_orders/view/$1';
+    // Work order (OkMechanic layout) + estimates
+    foreach (array('', 'admin/') as $p) {
+        $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
+        $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
+        $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
+        $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
+        $route[$p.'estimates'] = 'admin/estimates/index';
+        $route[$p.'estimates/new'] = 'admin/estimates/create';
+        $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';
+        $route[$p.'estimates/(:num)'] = 'admin/estimates/view/$1';
+        $route[$p.'estimates/(:num)/update'] = 'admin/estimates/update/$1';
+        $route[$p.'estimates/(:num)/status'] = 'admin/estimates/status/$1';
+        $route[$p.'estimates/(:num)/approve'] = 'admin/estimates/approve/$1';
+        $route[$p.'estimates/(:num)/copy'] = 'admin/estimates/copy/$1';
+        $route[$p.'estimates/(:num)/delete'] = 'admin/estimates/delete/$1';
+        $route[$p.'estimates/(:num)/lines/add'] = 'admin/estimates/line_add/$1';
+        $route[$p.'estimates/(:num)/lines/(:num)/update'] = 'admin/estimates/line_update/$1/$2';
+        $route[$p.'estimates/(:num)/lines/(:num)/delete'] = 'admin/estimates/line_delete/$1/$2';
+        $route[$p.'estimates/(:num)/lines/(:num)/toggle'] = 'admin/estimates/line_toggle/$1/$2';
+    }
     $route['bookings/(:num)/status']          = 'admin/bookings/update_status/$1';
     $route['bookings/(:num)/send-review']     = 'admin/bookings/send_review/$1';
     $route['bookings/(:num)/invoice']         = 'admin/bookings/create_invoice/$1';
@@ -473,6 +493,8 @@ if (ymo_is_admin_host_request()) {
     $route['contact-us']           = 'marketing/contact/index';
     $route['request-callback']        = 'marketing/contact/callback';
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
+    $route['estimate/([A-Za-z0-9]{24})'] = 'estimate_link/show/$1';
+    $route['estimate/([A-Za-z0-9]{24})/respond'] = 'estimate_link/respond/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
     $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
     $route['review/([a-z]+)']        = 'marketing/review_link/go/$1';
@@ -515,6 +537,8 @@ if (ymo_is_admin_host_request()) {
 
 } else {
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
+    $route['estimate/([A-Za-z0-9]{24})'] = 'estimate_link/show/$1';
+    $route['estimate/([A-Za-z0-9]{24})/respond'] = 'estimate_link/respond/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
     $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
 
@@ -632,6 +656,26 @@ if (ymo_is_admin_host_request()) {
     $route['admin/work-orders'] = 'admin/work_orders/index';
     $route['admin/work-orders/new'] = 'admin/work_orders/create';
     $route['admin/work-orders/(:num)'] = 'admin/work_orders/view/$1';
+    // Work order (OkMechanic layout) + estimates
+    foreach (array('admin/') as $p) {
+        $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
+        $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
+        $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
+        $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
+        $route[$p.'estimates'] = 'admin/estimates/index';
+        $route[$p.'estimates/new'] = 'admin/estimates/create';
+        $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';
+        $route[$p.'estimates/(:num)'] = 'admin/estimates/view/$1';
+        $route[$p.'estimates/(:num)/update'] = 'admin/estimates/update/$1';
+        $route[$p.'estimates/(:num)/status'] = 'admin/estimates/status/$1';
+        $route[$p.'estimates/(:num)/approve'] = 'admin/estimates/approve/$1';
+        $route[$p.'estimates/(:num)/copy'] = 'admin/estimates/copy/$1';
+        $route[$p.'estimates/(:num)/delete'] = 'admin/estimates/delete/$1';
+        $route[$p.'estimates/(:num)/lines/add'] = 'admin/estimates/line_add/$1';
+        $route[$p.'estimates/(:num)/lines/(:num)/update'] = 'admin/estimates/line_update/$1/$2';
+        $route[$p.'estimates/(:num)/lines/(:num)/delete'] = 'admin/estimates/line_delete/$1/$2';
+        $route[$p.'estimates/(:num)/lines/(:num)/toggle'] = 'admin/estimates/line_toggle/$1/$2';
+    }
     $route['admin/bookings/(:num)/status'] = 'admin/bookings/update_status/$1';
     $route['admin/bookings/(:num)/send-review'] = 'admin/bookings/send_review/$1';
     $route['admin/bookings/(:num)/invoice'] = 'admin/bookings/create_invoice/$1';

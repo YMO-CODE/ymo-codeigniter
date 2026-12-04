@@ -330,6 +330,8 @@ class Tech extends CI_Controller
         return array_merge($this->_job_summary($wo), array(
             'complaint'    => (string) $wo['complaint'],
             'instructions' => (string) $wo['instructions'],
+            'issues'       => Crm_work_order_model::split_list($wo['issues'] ?? ''),
+            'assets'       => Crm_work_order_model::split_list($wo['assets'] ?? ''),
             'odometer'     => $wo['odometer_km'] !== NULL ? (int) $wo['odometer_km'] : NULL,
             'advisor'      => (string) $wo['advisor_name'],
             'techs'        => array_column($this->crm_work_order_model->technicians($id), 'name'),

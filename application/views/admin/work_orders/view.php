@@ -1,500 +1,563 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
+/*
+ * Work order, OkMechanic style: one scrolling page and one stage button at the bottom.
+ * Status → Supervisor / Assigned to → tags → customer & car (pencils) → Inspection / Estimate / … circles
+ * → Assets → Issues → Services → Spare parts → Payment → Photos → Workshop instruction → Activity.
+ */
 $S = Crm_work_order_model::STATUSES;
-$badge = array('draft' => 'bg-secondary', 'in_progress' => 'bg-primary', 'on_hold' => 'bg-warning text-dark', 'ready' => 'bg-info text-dark', 'delivered' => 'bg-success', 'returned' => 'bg-dark');
-$moves = Crm_work_order_model::MOVES[$wo['status']] ?? array();
-$move_label = array(
-    'in_progress' => in_array($wo['status'], array('delivered', 'returned'), TRUE) ? 'Reopen' : ($wo['status'] === 'draft' ? 'Start work' : ($wo['status'] === 'ready' ? 'Back to work' : 'Resume work')),
-    'on_hold'     => 'Put on hold',
-    'ready'       => 'Ready for delivery',
-    'delivered'   => 'Delivered',
-    'returned'    => 'Returned',
-);
-$move_icon = array('in_progress' => 'play_arrow', 'on_hold' => 'pause', 'ready' => 'task_alt', 'delivered' => 'directions_car', 'returned' => 'undo');
-$closed = in_array($wo['status'], array('delivered', 'returned'), TRUE);
-$edit = !empty($can_edit) && !$closed;
+$st = $wo['status'];
+$base = admin_url('job-cards/'.(int) $wo['id']);
+$moves = Crm_work_order_model::MOVES[$st] ?? array();
+$closed = in_array($st, array('delivered', 'returned'), TRUE);
+$can = !empty($can_edit);
+$edit = $can && !$closed;
 $tech_ids = array_map('intval', array_column($techs, 'id'));
-$mobile = preg_replace('/\D/', '', (string) $wo['customer_mobile']);
-$money = function ($v) { return '&#8377; '.number_format((float) $v, 2); };
+$mobile = substr(preg_replace('/\D/', '', (string) $wo['customer_mobile']), -10);
+$money = function ($v) { return '&#8377;'.number_format((float) $v, 2); };
 $num = function ($v) { return rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'); };
+$when = function ($t) { return $t ? date('D - d M Y \A\T h:i A', strtotime($t)) : ''; };
 $by_type = array('service' => array(), 'part' => array());
 foreach ($lines as $l) { $by_type[$l['type']][] = $l; }
-$fuel = array('' => '—', 0 => 'Empty', 25 => '1/4', 50 => '1/2', 75 => '3/4', 100 => 'Full');
 $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $workshops[$wo['workshop']]['label'] : '';
+$st_view = array(
+    'draft'       => array('radio_button_unchecked', '#5f6368'),
+    'in_progress' => array('hourglass_top', '#d49b00'),
+    'on_hold'     => array('pause_circle', '#e53935'),
+    'ready'       => array('check_circle', '#1565c0'),
+    'delivered'   => array('task_alt', '#2e7d32'),
+    'returned'    => array('undo', '#8e24aa'),
+);
+$assets = Crm_work_order_model::split_list($wo['assets'] ?? '');
+$issues = Crm_work_order_model::split_list($wo['issues'] ?? '');
+$wtags = Crm_work_order_model::split_tags($wo['tags'] ?? '');
+$car = implode(' • ', array_filter(array($wo['vehicle_number'], 'Car', $wo['vehicle_make'], $wo['vehicle_variant'], ucfirst((string) ($wo['fuel_type'] ?? '')), strtoupper((string) ($wo['transmission'] ?? ''))), 'strlen'));
+$due = max(0, round(($invoice ? round((float) $wo['grand_total']) : (float) $wo['grand_total']) - (float) $received, 2));
+$last_est = $es_list ? $es_list[0] : NULL;
+$this->load->library('job_invoice_service');
+$ifmt = function ($n) { return Work_order_customer_money::fmt($n); };
+$tlico = function ($e) use ($S) {
+    if ($e['type'] === 'created') { return array('radio_button_unchecked', '#5f6368', 'Work order created'); }
+    if ($e['type'] === 'invoice') { return array('receipt_long', '#8e24aa', 'Invoice'); }
+    if ($e['type'] === 'payment') { return array('payments', '#2e7d32', 'Payment'); }
+    if ($e['type'] === 'estimate') { return array('calculate', '#e53935', 'Estimate'); }
+    $pos = mb_strrpos((string) $e['detail'], '→');
+    $to = $pos === FALSE ? '' : trim(mb_substr((string) $e['detail'], $pos + 1));
+    $to = preg_replace('/\s*\(.*$/', '', $to);
+    $map = array('In progress' => array('hourglass_top', '#d49b00', 'Work order in progress'), 'On hold' => array('pause', '#e53935', 'On hold'),
+        'Ready' => array('check', '#1565c0', 'Car ready to delivery'), 'Delivered' => array('task_alt', '#2e7d32', 'Delivered'),
+        'Returned' => array('undo', '#8e24aa', 'Returned'), 'Draft' => array('radio_button_unchecked', '#5f6368', 'Draft'));
+    return $map[$to] ?? array('swap_horiz', '#5f6368', 'Status');
+};
 ?>
-<style>
-.wo-line-done .wo-line-name { text-decoration: line-through; opacity: .6; }
-.wo-pick { position: relative; }
-.wo-pick-list { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; max-height: 18rem; overflow: auto; background: #fff; border: 1px solid #dee2e6; border-radius: .5rem; box-shadow: 0 .5rem 1rem rgba(0,0,0,.12); }
-.wo-pick-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: .45rem .75rem; font-size: .9rem; }
-.wo-pick-list button:hover, .wo-pick-list button.active { background: #eef5f0; }
-.wo-sum td { padding: .2rem .5rem; }
-.wo-photo { position: relative; width: 112px; }
-.wo-photo img { width: 112px; height: 84px; object-fit: cover; border-radius: .4rem; background: #eef1ef; display: block; }
-.wo-photo form { position: absolute; top: 2px; right: 2px; }
-.wo-photo-x { border: 0; background: rgba(0,0,0,.55); color: #fff; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; line-height: 22px; padding: 0; }
-.wo-photo-by { font-size: .7rem; color: #6c757d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wo-line-pending td { background: #fffbeb; }
-.wo-line-declined .wo-line-name, .wo-line-declined td.text-end { text-decoration: line-through; color: #8a8f8c; }
-.wo-pick-photo { position: relative; cursor: pointer; }
-.wo-pick-photo img { width: 84px; height: 63px; object-fit: cover; border-radius: .35rem; display: block; border: 2px solid transparent; }
-.wo-pick-photo input { position: absolute; top: 4px; left: 4px; }
-.wo-pick-photo input:checked + img { border-color: #198754; }
-.wo-note { background: #fff8e1; border-radius: .3rem; padding: .15rem .35rem; }
-</style>
-
-<a href="<?= admin_url('job-cards'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span>All work orders</a>
-
-<!-- Header -->
-<div class="ymo-card mt-2 mb-3">
-    <div class="d-flex flex-wrap justify-content-between gap-2">
-        <div>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-                <h2 class="h4 mb-0"><?= html_escape($wo['ro_number']); ?></h2>
-                <span class="badge <?= $badge[$wo['status']]; ?>"><?= $S[$wo['status']]; ?></span>
-                <?php if ($wsname !== ''): ?><span class="badge bg-light text-dark border"><?= html_escape($wsname); ?></span><?php endif; ?>
-                <?php if (!empty($wo['booking_id'])): ?><?php if (crm_can('bookings.manage')): ?><a class="badge bg-light text-dark border text-decoration-none" href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php else: ?><span class="badge bg-light text-dark border">Booking <?= html_escape($wo['booking_reference']); ?></span><?php endif; ?><?php endif; ?>
-            </div>
-            <div class="mt-2">
-                <strong><?= html_escape($wo['customer_name']); ?></strong>
-                <?php if ($mobile !== ''): ?>
-                    · <a href="tel:+91<?= substr($mobile, -10); ?>"><?= html_escape($wo['customer_mobile']); ?></a>
-                    <span class="d-none d-md-inline">· <a href="https://wa.me/91<?= substr($mobile, -10); ?>" target="_blank" rel="noopener">WhatsApp</a></span>
-                <?php endif; ?>
-                <br><span class="fw-semibold"><?= html_escape($wo['vehicle_number']); ?></span> · <?= html_escape(trim($wo['vehicle_make'].' '.$wo['vehicle_variant'])); ?>
-                <?php if ($wo['odometer_km'] !== NULL): ?> · <?= number_format((int) $wo['odometer_km']); ?> km<?php endif; ?>
-                <?php if ($wo['fuel_pct'] !== NULL): ?> · fuel <?= (int) $wo['fuel_pct']; ?>%<?php endif; ?>
-                <?php if (!empty($wo['fuel_type']) || !empty($wo['transmission'])): ?> · <?= html_escape(trim(ucfirst((string) ($wo['fuel_type'] ?? '')).' '.strtoupper((string) ($wo['transmission'] ?? '')))); ?><?php endif; ?>
-            </div>
-            <div class="small ymo-muted mt-1">
-                Opened <?= html_escape(date('d M Y, H:i', strtotime($wo['created_at']))); ?>
-                <?php if (!empty($wo['advisor_name'])): ?> · Advisor <?= html_escape($wo['advisor_name']); ?><?php endif; ?>
-                <?php if ($techs): ?> · Technicians <?= html_escape(implode(', ', array_column($techs, 'name'))); ?><?php endif; ?>
-                <?php if (!empty($wo['expected_delivery_at']) && !$closed): ?> · <span class="<?= strtotime($wo['expected_delivery_at']) < time() ? 'text-danger' : ''; ?>">Due <?= html_escape(date('d M, H:i', strtotime($wo['expected_delivery_at']))); ?></span><?php endif; ?>
-                <?php if ($closed && !empty($wo['delivered_at']) && $wo['status'] === 'delivered'): ?> · Delivered <?= html_escape(date('d M Y, H:i', strtotime($wo['delivered_at']))); ?><?php endif; ?>
-            </div>
-        </div>
-        <div class="text-end d-none d-md-block">
-            <div class="h4 mb-1"><?= $money($wo['grand_total']); ?></div>
-            <a class="btn btn-sm btn-outline-secondary" href="<?= admin_url('job-cards/'.(int) $wo['id'].'/print'); ?>" target="_blank"><span class="mi mi-sm mi-leading">print</span>Work order</a>
+<div class="okw">
+<div class="okw-top">
+    <a class="okw-icon" href="<?= admin_url('job-cards'); ?>" aria-label="All work orders"><span class="mi">arrow_back</span></a>
+    <h2><?= html_escape($wo['ro_number']); ?></h2>
+    <div class="okw-act">
+        <a class="okw-icon" href="<?= $base.'/print'; ?>" target="_blank" title="Print work order"><span class="mi">assignment</span></a>
+        <div class="dropdown">
+            <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><span class="mi">more_vert</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgTimeline"><span class="mi mi-sm mi-leading">timeline</span>Status timeline</button></li>
+                <?php if ($can): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgJob"><span class="mi mi-sm mi-leading">tune</span>Job details</button></li><?php endif; ?>
+                <li><a class="dropdown-item" href="<?= $base.'/print'; ?>" target="_blank"><span class="mi mi-sm mi-leading">print</span>Print work order</a></li>
+                <?php if ($can && in_array('returned', $moves, TRUE)): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi mi-sm mi-leading">undo</span>Returned (car left without work)</button></li><?php endif; ?>
+                <?php if ($can && $st === 'draft'): ?><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Remove this draft work order?');")); ?><button class="dropdown-item text-danger"><span class="mi mi-sm mi-leading">delete</span>Remove draft</button><?= form_close(); ?></li><?php endif; ?>
+            </ul>
         </div>
     </div>
-    <?php $wtags = Crm_work_order_model::split_tags($wo['tags'] ?? ''); if ($wtags): ?>
-    <div class="am-tags"><?php foreach ($wtags as $t): ?><span class="am-tag am-tag-<?= abs(crc32(mb_strtolower($t))) % 8; ?>"><?= html_escape($t); ?></span><?php endforeach; ?></div>
-    <?php endif; ?>
-    <?php if ($mobile !== ''): ?>
-    <div class="am-contact">
-        <a class="am-call" href="tel:+91<?= substr($mobile, -10); ?>"><span class="mi" aria-hidden="true">call</span>Call</a>
-        <a class="am-wa" href="https://wa.me/91<?= substr($mobile, -10); ?>" target="_blank" rel="noopener"><span class="mi" aria-hidden="true">chat</span>WhatsApp</a>
-        <a class="am-sms" href="sms:+91<?= substr($mobile, -10); ?>"><span class="mi" aria-hidden="true">sms</span>SMS</a>
-    </div>
-    <?php endif; ?>
-    <?php $wo_due = max(0, round(($invoice ? round((float) $wo['grand_total']) : (float) $wo['grand_total']) - (float) $received, 2)); ?>
-    <div class="am-strip mt-3">
-        <div><div class="am-k">Total amount</div><div class="am-v"><?= crm_inr($wo['grand_total'], TRUE); ?></div></div>
-        <div><div class="am-k">Received</div><div class="am-v am-green"><?= crm_inr($received, TRUE); ?></div></div>
-        <div><div class="am-k">Outstanding</div><div class="am-v <?= $wo_due > 0.5 ? 'am-red' : 'am-green'; ?>"><?= $wo_due > 0.5 ? crm_inr($wo_due, TRUE) : 'Nil'; ?></div></div>
-    </div>
+</div>
 
-    <?php if (!empty($can_edit) && $moves): ?>
-    <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top am-status-row">
-        <?php foreach ($moves as $to): ?>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/status'), array('class' => 'd-inline wo-status-form', 'data-to' => $to)); ?>
-                <input type="hidden" name="to" value="<?= $to; ?>">
-                <input type="hidden" name="note" value="">
-                <button class="btn btn-sm <?= in_array($to, array('ready', 'delivered'), TRUE) || ($to === 'in_progress' && $wo['status'] === 'draft') ? 'btn-primary' : 'btn-outline-secondary'; ?>">
-                    <span class="mi mi-sm mi-leading"><?= $move_icon[$to]; ?></span><?= $move_label[$to]; ?>
-                </button>
-            <?= form_close(); ?>
-        <?php endforeach; ?>
-        <?php if ($wo['status'] === 'draft'): ?>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/delete'), array('class' => 'd-inline ms-auto', 'onsubmit' => "return confirm('Remove this draft work order?');")); ?>
-                <button class="btn btn-sm btn-link text-danger">Remove draft</button>
-            <?= form_close(); ?>
-        <?php endif; ?>
+<!-- Status (+ invoice) -->
+<div class="okc p-0 overflow-hidden">
+    <div class="ok-status p-3">
+        <span class="mi ok-sico" style="color:<?= $st_view[$st][1]; ?>"><?= $st_view[$st][0]; ?></span>
+        <div class="flex-grow-1">
+            <div class="ok-sl" style="color:<?= $st_view[$st][1]; ?>"><?= $S[$st]; ?></div>
+            <div class="ok-sd"><?= html_escape($when($wo['status_changed_at'] ?: $wo['created_at'])); ?></div>
+            <?php if (!empty($wo['expected_delivery_at']) && !$closed): ?><div class="ok-sd <?= strtotime($wo['expected_delivery_at']) < time() ? 'text-danger' : ''; ?>">Expected delivery <?= html_escape(date('d M, h:i A', strtotime($wo['expected_delivery_at']))); ?></div><?php endif; ?>
+        </div>
+        <button class="okw-icon" type="button" data-bs-toggle="modal" data-bs-target="#dlgTimeline" aria-label="Status timeline"><span class="mi">more_vert</span></button>
     </div>
+    <?php if ($invoice): ?>
+    <div class="ok-inv m-0 rounded-0" style="background:#dfe8f6">
+        <span class="mi">receipt_long</span>
+        <div class="flex-grow-1"><div class="ok-sl" style="font-size:1.1rem"><?= html_escape($invoice['invoice_number']); ?></div><div class="ok-sd"><?= html_escape(date('D - d M Y', strtotime($invoice['invoice_date']))); ?> · <?= Crm_billing_model::STATUS[$invoice['status']] ?? $invoice['status']; ?></div></div>
+        <a class="okw-icon" href="<?= admin_url('invoices/'.(int) $invoice['id']); ?>" title="Open invoice"><span class="mi" style="color:#1f4fbf">visibility</span></a>
+        <div class="dropdown">
+            <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="Invoice options"><span class="mi">more_vert</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="<?= admin_url('invoices/'.(int) $invoice['id'].'/pdf'); ?>" target="_blank">Invoice PDF</a></li>
+                <?php if ($can): ?><li><?= form_open(admin_url('invoices/'.(int) $invoice['id'].'/send'), array('onsubmit' => "return confirm('Send the invoice to the customer on WhatsApp?');")); ?><input type="hidden" name="kind" value="invoice"><input type="hidden" name="back" value="job"><button class="dropdown-item">Send on WhatsApp</button><?= form_close(); ?></li><?php endif; ?>
+            </ul>
+        </div>
+    </div>
+    <?php if (abs((float) $invoice['grand_total'] - round((float) $wo['grand_total'])) >= 1): ?>
+        <div class="alert alert-warning small py-2 px-3 m-0 rounded-0">The work order total (<?= $ifmt($wo['grand_total']); ?>) changed after this invoice. Cancel it on the invoice page and generate it again if the bill should change.</div>
+    <?php endif; ?>
     <?php endif; ?>
 </div>
 
-<nav class="am-wo-jump" aria-label="Sections">
-    <a href="#inspection">Inspection</a><a href="#lines">Services &amp; parts</a><a href="#invoice">Invoice &amp; payment</a><a href="#approval">Estimate</a><a href="#photos">Photos (<?= count($photos); ?>)</a><a href="#details">Details</a><a href="#activity">Activity</a>
-    <a href="<?= admin_url('job-cards/'.(int) $wo['id'].'/print'); ?>" target="_blank">Print</a>
-</nav>
-
-<div class="row g-3">
-<div class="col-lg-8">
-    <!-- Check-in inspection -->
-    <div class="ymo-card mb-3" id="inspection">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <h3 class="h6 mb-0"><span class="mi mi-sm mi-leading">fact_check</span>Check-in inspection</h3>
-            <?php if (!empty($inspection)): $ic = $insp_counts; ?>
-                <span class="badge <?= $inspection['status'] === 'done' ? 'bg-success' : 'bg-secondary'; ?>"><?= $inspection['status'] === 'done' ? 'Completed' : 'In progress'; ?></span>
-                <?php if (!empty($inspection['sent_at'])): ?><span class="small ymo-muted">sent to customer</span><?php endif; ?>
-            <?php endif; ?>
-            <?php if (!empty($inspection) || !empty($can_edit)): ?>
-                <a class="btn btn-sm <?= empty($inspection) ? 'btn-primary' : 'btn-outline-secondary'; ?> ms-auto" href="<?= admin_url('job-cards/'.(int) $wo['id'].'/inspection'); ?>"><?= empty($inspection) ? 'Start inspection' : ($inspection['status'] === 'done' ? 'Open report' : 'Continue'); ?></a>
-            <?php endif; ?>
-        </div>
-        <?php if (!empty($inspection)): ?>
-            <div class="small mt-2">
-                <span class="badge rounded-pill" style="background:#d1fae5;color:#065f46"><?= (int) $ic['ok']; ?> OK</span>
-                <span class="badge rounded-pill" style="background:#fef3c7;color:#92400e"><?= (int) $ic['soon']; ?> soon</span>
-                <span class="badge rounded-pill" style="background:#fee2e2;color:#991b1b"><?= (int) $ic['now']; ?> now</span>
-                <?php if ($ic['unchecked']): ?><span class="ymo-muted"><?= (int) $ic['unchecked']; ?> of <?= (int) $ic['total']; ?> not checked</span><?php endif; ?>
-            </div>
-        <?php else: ?>
-            <div class="small ymo-muted mt-1">Not done yet. Check the car at pick-up / check-in and send the customer the report.</div>
-        <?php endif; ?>
+<!-- Supervisor / Assigned to: can be changed at any stage -->
+<div class="ok-sel">
+    <div class="ok-out">
+        <label for="woAdvisor">Supervisor</label>
+        <select id="woAdvisor" <?= $can ? '' : 'disabled'; ?>>
+            <option value="">—</option>
+            <?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $wo['advisor_id'] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
+        </select>
     </div>
+    <div class="ok-out">
+        <?php if ($techs): ?><label>Assigned to</label><?php endif; ?>
+        <button type="button" class="ok-out-btn text-truncate" <?= $can ? 'data-bs-toggle="modal" data-bs-target="#dlgTechs"' : 'disabled'; ?>><?= $techs ? html_escape(implode(', ', array_column($techs, 'name'))) : '<span style="color:#3c4043">Assigned to</span>'; ?></button>
+    </div>
+</div>
 
-    <!-- Lines -->
-    <div class="ymo-card p-0 mb-3" id="lines">
-        <?php foreach (array('service' => 'Services', 'part' => 'Spare parts') as $type => $title): ?>
-        <div class="px-3 pt-3 d-flex justify-content-between align-items-center">
-            <h3 class="h6 mb-0"><?= $title; ?> <span class="ymo-muted fw-normal">(<?= count($by_type[$type]); ?>)</span></h3>
+<div class="ok-tagrow">
+    <span class="ok-tagtxt"><?php if ($wtags): ?><span class="am-tags m-0"><?php foreach ($wtags as $t): ?><span class="am-tag am-tag-<?= abs(crc32(mb_strtolower($t))) % 8; ?>"><?= html_escape($t); ?></span><?php endforeach; ?></span><?php else: ?>Tap to add work order tag<?php endif; ?></span>
+    <?php if ($can): ?><button class="okw-icon" type="button" data-bs-toggle="modal" data-bs-target="#dlgTags" aria-label="Tags" style="color:#1f4fbf"><span class="mi">new_label</span></button><?php endif; ?>
+</div>
+
+<!-- Customer & car -->
+<div class="okc">
+    <div class="ok-cust">
+        <div class="ok-av"><?= html_escape(mb_strtoupper(mb_substr(trim($wo['customer_name']) ?: '?', 0, 1))); ?></div>
+        <div class="flex-grow-1" style="min-width:0">
+            <div class="ok-cn"><?= html_escape($wo['customer_name']); ?></div>
+            <div class="ok-cc"><?= html_escape($car); ?></div>
+            <?php if ($wsname !== '' || !empty($wo['booking_id'])): ?><div class="ok-cc ymo-muted small"><?= html_escape($wsname); ?><?php if (!empty($wo['booking_id'])): ?> · <?php if (crm_can('bookings.manage')): ?><a href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php else: ?>Booking <?= html_escape($wo['booking_reference']); ?><?php endif; ?><?php endif; ?></div><?php endif; ?>
         </div>
-        <?php if (!$by_type[$type]): ?>
-            <p class="small ymo-muted px-3 py-2 mb-0">None yet.</p>
-        <?php else: ?>
-        <div class="table-responsive">
-        <table class="ymo-table mb-0 wo-lines" data-am-keep>
-            <tbody>
-            <?php foreach ($by_type[$type] as $l): $done = !empty($l['done_at']); ?>
-                <tr class="<?= $done ? 'wo-line-done' : ''; ?> <?= $l['approval'] !== 'approved' ? 'wo-line-'.$l['approval'] : ''; ?>">
-                    <td style="width:2.2rem">
-                        <?php if (!empty($can_edit)): ?>
-                        <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/lines/'.(int) $l['id'].'/done'), array('class' => 'd-inline')); ?>
-                            <button class="btn btn-sm p-0 border-0 bg-transparent" title="<?= $done ? 'Mark not done' : 'Mark done'; ?>"><span class="mi"><?= $done ? 'check_box' : 'check_box_outline_blank'; ?></span></button>
-                        <?= form_close(); ?>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <div class="wo-line-name fw-semibold"><?= html_escape($l['name']); ?>
-                            <?php if ($l['approval'] === 'pending'): ?><span class="badge bg-warning text-dark ms-1">Waiting for customer OK</span><?php elseif ($l['approval'] === 'declined'): ?><span class="badge bg-secondary ms-1">Customer said no · not billed</span><?php endif; ?>
-                        </div>
-                        <?php if (!empty($l['description'])): ?><div class="small ymo-muted" style="max-width:34rem"><?= html_escape(mb_strimwidth($l['description'], 0, 160, '…')); ?></div><?php endif; ?>
-                        <div class="small ymo-muted">
-                            <?= $num($l['qty']); ?> × <?= $money($l['rate']); ?>
-                            <?php if ((float) $l['discount_pct'] > 0): ?> · <?= $num($l['discount_pct']); ?>% off<?php endif; ?>
-                            <?php if ((float) $l['tax_pct'] > 0): ?> · <?= $num($l['tax_pct']); ?>% GST <?= (int) $l['tax_inclusive'] ? 'incl.' : 'extra'; ?><?php endif; ?>
-                            <?php if (!empty($l['technician_name'])): ?> · <?= html_escape($l['technician_name']); ?><?php endif; ?>
-                            <?php if ($done && !empty($l['done_by_tech_name'])): ?> · <span class="text-success">done by <?= html_escape($l['done_by_tech_name']); ?></span><?php endif; ?>
-                        </div>
-                    </td>
-                    <td class="text-end text-nowrap"><?= $money($l['amount']); ?></td>
-                    <td class="text-end text-nowrap" style="width:1%">
-                        <?php if ($edit): ?>
-                        <button type="button" class="btn btn-sm btn-link px-1" data-bs-toggle="collapse" data-bs-target="#line-edit-<?= (int) $l['id']; ?>" title="Change">Edit</button>
-                        <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/lines/'.(int) $l['id'].'/delete'), array('class' => 'd-inline', 'onsubmit' => "return confirm('Remove this line?');")); ?>
-                            <button class="btn btn-sm btn-link text-danger px-1" title="Remove">✕</button>
-                        <?= form_close(); ?>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-                <?php if ($edit): ?>
-                <tr class="collapse" id="line-edit-<?= (int) $l['id']; ?>"><td></td><td colspan="3">
-                    <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/lines/'.(int) $l['id'].'/update'), array('class' => 'row g-2 align-items-end py-1')); ?>
-                        <div class="col-12"><input class="form-control form-control-sm" name="name" value="<?= html_escape($l['name']); ?>" maxlength="255"></div>
-                        <div class="col-3 col-md-2"><label class="small ymo-muted">Qty</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="qty" value="<?= $num($l['qty']); ?>"></div>
-                        <div class="col-5 col-md-2"><label class="small ymo-muted">Rate &#8377;</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="rate" value="<?= $num($l['rate']); ?>"></div>
-                        <div class="col-4 col-md-2"><label class="small ymo-muted">Disc %</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" max="100" name="discount_pct" value="<?= $num($l['discount_pct']); ?>"></div>
-                        <div class="col-4 col-md-2"><label class="small ymo-muted">GST %</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" max="28" name="tax_pct" value="<?= $num($l['tax_pct']); ?>"></div>
-                        <div class="col-8 col-md-4"><label class="small ymo-muted">GST</label>
-                            <select class="form-select form-select-sm" name="tax_inclusive"><option value="1" <?= (int) $l['tax_inclusive'] ? 'selected' : ''; ?>>Included in rate</option><option value="0" <?= (int) $l['tax_inclusive'] ? '' : 'selected'; ?>>Added on top</option></select></div>
-                        <div class="col-8 col-md-6"><label class="small ymo-muted">Technician</label>
-                            <select class="form-select form-select-sm" name="technician_id"><option value="">—</option>
-                                <?php foreach ($tech_list as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $l['technician_id'] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
-                            </select></div>
-                        <div class="col-8 col-md-4"><label class="small ymo-muted">Customer approval</label>
-                            <select class="form-select form-select-sm" name="approval"><?php foreach (Crm_work_order_model::APPROVAL as $ak => $al): ?><option value="<?= $ak; ?>" <?= $l['approval'] === $ak ? 'selected' : ''; ?>><?= $al; ?></option><?php endforeach; ?></select></div>
-                        <div class="col-4 col-md-2 text-end"><button class="btn btn-sm btn-primary">Save</button></div>
-                    <?= form_close(); ?>
-                </td></tr>
-                <?php endif; ?>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
+        <div class="dropdown">
+            <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="Customer options"><span class="mi">more_vert</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <?php if (crm_can('contacts.view')): ?><li><a class="dropdown-item" href="<?= admin_url('customers?q='.rawurlencode($mobile)); ?>">Customer</a></li><?php endif; ?>
+                <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgHistory">This car's earlier work orders</button></li>
+            </ul>
         </div>
-        <?php endif; ?>
+    </div>
+    <?php if ($mobile !== ''): ?>
+    <div class="ok-chips">
+        <a class="c-call" href="tel:+91<?= $mobile; ?>"><span class="mi">call</span>Call</a>
+        <a class="c-sms" href="sms:+91<?= $mobile; ?>"><span class="mi">sms</span>SMS</a>
+        <a class="c-wa" href="https://wa.me/91<?= $mobile; ?>" target="_blank" rel="noopener"><span class="mi">chat</span>WhatsApp</a>
+    </div>
+    <?php endif; ?>
+    <div class="ok-kv">
+        <div class="ok-kvg">
+            <div><div class="k">Odometer</div><div class="v"><?= $wo['odometer_km'] !== NULL ? number_format((int) $wo['odometer_km']).' KMs' : '--'; ?></div></div>
+            <div><div class="k">Fuel indicator</div><div class="v"><?= $wo['fuel_pct'] !== NULL ? (int) $wo['fuel_pct'].'%' : '--'; ?></div></div>
+        </div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgOdo" aria-label="Change odometer and fuel"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
+    <div class="ok-kv">
+        <div class="ok-kvg">
+            <div><div class="k">LPO number</div><div class="v"><?= $wo['lpo_number'] !== '' ? html_escape($wo['lpo_number']) : '--'; ?></div></div>
+            <div><div class="k">LPO date</div><div class="v"><?= $wo['lpo_date'] ? html_escape(date('d M Y', strtotime($wo['lpo_date']))) : '--'; ?></div></div>
+            <div><div class="k">LPO Amount</div><div class="v"><?= $money($wo['lpo_amount']); ?></div></div>
+        </div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgLpo" aria-label="Change LPO"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
+    <div class="ok-kv">
+        <div class="ok-kvg"><div><div class="k">Customer remark</div><div class="v"><?= trim((string) $wo['complaint']) !== '' ? html_escape($wo['complaint']) : '--'; ?></div></div></div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgRemark" aria-label="Change customer remark"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
+</div>
+
+<!-- Inspection · Estimate · Photos · Invoice · Timeline -->
+<div class="ok-circles">
+    <a href="<?= $base.'/inspection'; ?>"><span class="am-ico am-c-yellow"><span class="mi">fact_check</span></span>Inspection<span class="ok-cnt"><?= !empty($inspection) ? ($inspection['status'] === 'done' ? 'Done' : 'Started') : '--'; ?></span></a>
+    <?php if ($last_est): ?>
+        <a href="<?= admin_url('estimates/'.(int) $last_est['id']); ?>"><span class="am-ico am-c-red"><span class="mi">calculate</span></span>Estimate<span class="ok-cnt"><?= html_escape($last_est['es_number']); ?></span></a>
+    <?php elseif ($can): ?>
+        <a href="#" data-bs-toggle="modal" data-bs-target="#dlgNewEst"><span class="am-ico am-c-red"><span class="mi">calculate</span></span>Estimate<span class="ok-cnt">--</span></a>
+    <?php else: ?>
+        <a href="#"><span class="am-ico am-c-red"><span class="mi">calculate</span></span>Estimate<span class="ok-cnt">--</span></a>
+    <?php endif; ?>
+    <a href="#photos"><span class="am-ico am-c-blue"><span class="mi">photo_camera</span></span>Photos<span class="ok-cnt"><?= count($photos) ?: '--'; ?></span></a>
+    <a href="<?= $invoice ? admin_url('invoices/'.(int) $invoice['id']) : '#payment'; ?>"><span class="am-ico am-c-purple"><span class="mi">receipt_long</span></span>Invoice<span class="ok-cnt"><?= $invoice ? html_escape($invoice['invoice_number']) : '--'; ?></span></a>
+    <a href="#" data-bs-toggle="modal" data-bs-target="#dlgTimeline"><span class="am-ico am-c-green"><span class="mi">timeline</span></span>Timeline<span class="ok-cnt"><?= count($status_log); ?></span></a>
+</div>
+
+<!-- Assets / Issues: plain text -->
+<?php foreach (array('assets' => array('Assets', 'Customer belongings, or documents.', $assets, 'inventory_2', 'e.g. Spare wheel, jack, RC copy, umbrella'), 'issues' => array('Issues', 'Observations during test drive or diagnosis.', $issues, 'report', 'e.g. Brake noise from front left, AC not cooling')) as $k => $c): ?>
+<div class="okc" id="<?= $k; ?>">
+    <div class="okc-h">
+        <div><div class="okc-t"><?= $c[0]; ?></div><div class="okc-s"><?= $c[1]; ?></div></div>
+        <?php if ($can): ?><button class="ok-pill" type="button" data-bs-toggle="modal" data-bs-target="#dlgList" data-kind="<?= $k; ?>" data-title="<?= $c[0] === 'Assets' ? 'Add asset' : 'Add issue'; ?>" data-ph="<?= html_escape($c[4]); ?>"><span class="mi">add</span>Add</button><?php endif; ?>
+    </div>
+    <?php if ($c[2]): ?>
+    <ul class="ok-list">
+        <?php foreach ($c[2] as $i => $t): ?>
+        <li><span class="mi"><?= $c[3]; ?></span><span><?= html_escape($t); ?></span>
+            <?php if ($can): ?><?= form_open($base.'/items/remove', array('onsubmit' => "return confirm('Remove this?');")); ?><input type="hidden" name="kind" value="<?= $k; ?>"><input type="hidden" name="i" value="<?= (int) $i; ?>"><button class="ok-x" aria-label="Remove"><span class="mi">close</span></button><?= form_close(); ?><?php endif; ?>
+        </li>
         <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+</div>
+<?php endforeach; ?>
 
-        <div class="px-3 py-2 border-top">
-            <table class="ms-auto wo-sum small">
-                <tr><td class="ymo-muted">Taxable value</td><td class="text-end"><?= $money($wo['subtotal']); ?></td></tr>
-                <tr><td class="ymo-muted">GST</td><td class="text-end"><?= $money($wo['tax_total']); ?></td></tr>
-                <tr class="fw-semibold" style="font-size:1rem"><td>Total</td><td class="text-end"><?= $money($wo['grand_total']); ?></td></tr>
-            </table>
-        </div>
-
-        <?php if ($edit): ?>
-        <div class="px-3 pb-3 pt-2 border-top bg-light" style="border-radius:0 0 12px 12px">
-            <h3 class="h6 mt-2">Add a line</h3>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/lines/add'), array('class' => 'row g-2 align-items-end', 'id' => 'wo-add', 'autocomplete' => 'off')); ?>
-                <input type="hidden" name="catalog_item_id" id="wo_item_id" value="">
-                <div class="col-12 col-md-3">
-                    <div class="btn-group btn-group-sm w-100" role="group">
-                        <input type="radio" class="btn-check" name="type" id="wo_t_s" value="service" checked><label class="btn btn-outline-secondary" for="wo_t_s">Service</label>
-                        <input type="radio" class="btn-check" name="type" id="wo_t_p" value="part"><label class="btn btn-outline-secondary" for="wo_t_p">Part</label>
-                    </div>
-                </div>
-                <div class="col-12 col-md-9 wo-pick">
-                    <input class="form-control form-control-sm" name="name" id="wo_item_name" maxlength="255" placeholder="Search items, or type a new item…" required>
-                    <div class="wo-pick-list" id="wo_pick" hidden></div>
-                </div>
-                <div class="col-3 col-md-2"><label class="small ymo-muted">Qty</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="qty" value="1"></div>
-                <div class="col-5 col-md-2"><label class="small ymo-muted">Rate &#8377;</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="rate" id="wo_rate" required></div>
-                <div class="col-4 col-md-2"><label class="small ymo-muted">Disc %</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" max="100" name="discount_pct" value="0"></div>
-                <div class="col-4 col-md-2"><label class="small ymo-muted">GST %</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" max="28" name="tax_pct" id="wo_tax" value="18"></div>
-                <div class="col-8 col-md-4"><label class="small ymo-muted">GST</label>
-                    <select class="form-select form-select-sm" name="tax_inclusive" id="wo_incl"><option value="1">Included in rate</option><option value="0">Added on top</option></select></div>
-                <div class="col-8 col-md-6"><label class="small ymo-muted">Technician</label>
-                    <select class="form-select form-select-sm" name="technician_id"><option value="">—</option>
-                        <?php foreach ($tech_list as $a): ?><option value="<?= (int) $a['id']; ?>" <?= count($tech_ids) === 1 && $tech_ids[0] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?>
-                    </select></div>
-                <div class="col-4 col-md-6 text-end"><button class="btn btn-sm btn-primary"><span class="mi mi-sm mi-leading">add</span>Add</button></div>
-                <div class="col-12"><label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="ask_customer" value="1" <?= $wo['status'] !== 'draft' ? 'checked' : ''; ?>> <span class="form-check-label">Ask customer first <span class="ymo-muted">— technicians see it as "waiting for customer OK" until approved; send the estimate below</span></span></label></div>
-            <?= form_close(); ?>
-        </div>
-        <?php endif; ?>
+<!-- Services / Spare parts -->
+<?php foreach (array('service' => array('Services', 'Action • Deed • Effort', 'services'), 'part' => array('Spare parts', 'Spare parts • Electrical • Lubricants', 'parts')) as $type => $hd):
+    $sub = 0.0; foreach ($by_type[$type] as $l) { if ($l['approval'] !== 'declined') { $sub += (float) $l['amount']; } } ?>
+<div class="okc" id="<?= $type === 'part' ? 'parts' : 'services'; ?>">
+    <span id="<?= $type; ?>s"></span>
+    <div class="okc-h">
+        <div><div class="okc-t"><?= $hd[0]; ?></div><div class="okc-s"><?= $hd[1]; ?></div></div>
+        <?php if ($edit): ?><button type="button" class="ok-pill ok-fill" data-ok-pick="<?= $type; ?>"><span class="mi">add</span>Add</button><?php endif; ?>
     </div>
+    <?php if ($by_type[$type]): ?>
+    <div class="mt-2">
+        <?php foreach ($by_type[$type] as $l): $done = !empty($l['done_at']); ?>
+        <div class="ok-line <?= $done ? 'ok-done' : ''; ?> <?= $l['approval'] === 'declined' ? 'ok-off' : ''; ?>">
+            <?php if ($can): ?>
+            <?= form_open($base.'/lines/'.(int) $l['id'].'/done', array('class' => 'm-0')); ?><button class="ok-chk" title="<?= $done ? 'Mark not done' : 'Mark done'; ?>"><span class="mi"><?= $done ? 'check_box' : 'check_box_outline_blank'; ?></span></button><?= form_close(); ?>
+            <?php else: ?><span class="ok-chk"><span class="mi"><?= $done ? 'check_box' : 'check_box_outline_blank'; ?></span></span><?php endif; ?>
+            <div class="ok-ln">
+                <div class="ok-lt"><b><?= html_escape($l['name']); ?></b><span><?= $money($l['amount']); ?></span></div>
+                <div class="ok-ls"><?= $money($l['rate']); ?> * <?= $num($l['qty']); ?><?= (float) $l['discount_pct'] > 0 ? ' • '.$num($l['discount_pct']).'% off' : ''; ?><?= (float) $l['tax_pct'] > 0 ? ' • '.$num($l['tax_pct']).'% Tax '.((int) $l['tax_inclusive'] ? 'Incl.' : 'Excl.') : ''; ?><?= !empty($l['technician_name']) ? ' • '.html_escape($l['technician_name']) : ''; ?></div>
+                <?php if ($type === 'part'): ?><div class="ok-tag text-success">issued</div><?php endif; ?>
+                <?php if ($l['approval'] === 'pending'): ?><div class="ok-tag" style="color:#b26a00">Waiting for customer OK</div><?php elseif ($l['approval'] === 'declined'): ?><div class="ok-tag text-secondary">Customer said no · not billed</div><?php endif; ?>
+                <?php if ($done && !empty($l['done_by_tech_name'])): ?><div class="ok-tag text-success">done by <?= html_escape($l['done_by_tech_name']); ?></div><?php endif; ?>
+            </div>
+            <?php if ($edit): ?>
+            <div class="dropdown">
+                <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="More"><span class="mi">more_vert</span></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="#" data-ok-edit="<?= html_escape(json_encode(array('id' => (int) $l['id'], 'type' => $l['type'], 'name' => $l['name'], 'description' => (string) $l['description'], 'rate' => (float) $l['rate'], 'qty' => (float) $l['qty'], 'discount_pct' => (float) $l['discount_pct'], 'tax_pct' => (float) $l['tax_pct'], 'tax_inclusive' => (int) $l['tax_inclusive'], 'technician_id' => (int) $l['technician_id'], 'approval' => $l['approval']))); ?>">Edit</a></li>
+                    <li><?= form_open($base.'/lines/'.(int) $l['id'].'/delete', array('onsubmit' => "return confirm('Remove this item?');")); ?><button class="dropdown-item text-danger">Remove</button><?= form_close(); ?></li>
+                </ul>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+    </div>
+    <div class="ok-sub"><span>Subtotal</span><span><?= $money($sub); ?></span></div>
+    <?php endif; ?>
+</div>
+<?php endforeach; ?>
 
-    <!-- Customer approval -->
-    <?php
-    $pending = array_values(array_filter($lines, function ($l) { return $l['approval'] === 'pending'; }));
+<?php
+// Older WhatsApp approval flow (items added as "waiting for customer OK"). Shown only when it is in use.
+$pending = array_values(array_filter($lines, function ($l) { return $l['approval'] === 'pending'; }));
+if ($pending || $estimates):
     $pending_amt = array_sum(array_map(function ($l) { return (float) $l['amount']; }, $pending));
     $est_badge = array('sent' => 'bg-info text-dark', 'approved' => 'bg-success', 'call_requested' => 'bg-warning text-dark', 'declined' => 'bg-secondary', 'superseded' => 'bg-light text-dark border', 'failed' => 'bg-danger');
-    $share_photos = array_values(array_filter($photos, function ($p) { return in_array($p['kind'], array('damage', 'part', 'before'), TRUE); }));
-    ?>
-    <div class="ymo-card mb-3" id="approval">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <h3 class="h6 mb-0">Customer approval</h3>
-            <?php if ($pending): ?><span class="badge bg-warning text-dark"><?= count($pending); ?> item<?= count($pending) > 1 ? 's' : ''; ?> waiting · <?= $money($pending_amt); ?></span><?php endif; ?>
-        </div>
-        <?php if (!$pending && !$estimates): ?>
-            <p class="small ymo-muted mb-2">Extra work found during the job? Add it with <strong>Ask customer first</strong> ticked, then send the estimate here. The customer gets a PDF on WhatsApp with <strong>Approve</strong> and <strong>Call me</strong> buttons; tapping Approve marks the work approved here and on the technicians' phones.</p>
-        <?php endif; ?>
-        <?php if ($edit && ($pending || $lines)): ?>
-        <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/estimate'), array('class' => 'border rounded p-2 mb-2', 'onsubmit' => "return confirm('Send this estimate to the customer on WhatsApp?');")); ?>
-            <div class="d-flex flex-wrap gap-3 small mb-2">
-                <?php if ($pending): ?><label class="form-check mb-0"><input class="form-check-input" type="radio" name="scope" value="pending" checked> <span class="form-check-label">Waiting items only (<?= $money($pending_amt); ?>)</span></label><?php endif; ?>
-                <label class="form-check mb-0"><input class="form-check-input" type="radio" name="scope" value="all" <?= $pending ? '' : 'checked'; ?>> <span class="form-check-label">Whole job (<?= $money($wo['grand_total']); ?>)</span></label>
-            </div>
-            <input class="form-control form-control-sm mb-2" name="note" maxlength="300" placeholder="Short note for the customer (optional), e.g. Front brake pads are down to 2 mm">
-            <?php if ($share_photos): ?>
-            <div class="small ymo-muted mb-1">Send photos with it (max 3):</div>
-            <div class="d-flex flex-wrap gap-2 mb-2">
-                <?php foreach (array_slice($share_photos, 0, 9) as $i => $p): ?>
-                <label class="wo-pick-photo"><input type="checkbox" name="photo_ids[]" value="<?= (int) $p['id']; ?>" <?= $p['kind'] === 'damage' && $i < 3 ? 'checked' : ''; ?>><img src="<?= admin_url('job-cards/photo/'.(int) $p['id']).'?t=1'; ?>" alt="" loading="lazy"></label>
-                <?php endforeach; ?>
-            </div>
-            <?php endif; ?>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
-                <button class="btn btn-sm btn-success"><span class="mi mi-sm mi-leading">send</span>Send estimate on WhatsApp</button>
-                <span class="small ymo-muted">to <?= html_escape($wo['customer_mobile']); ?></span>
-            </div>
-        <?= form_close(); ?>
-        <?php if ($pending): ?>
-        <div class="d-flex flex-wrap gap-2 align-items-center small mb-2">
-            <span class="ymo-muted">Customer answered on a call?</span>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/approval'), array('class' => 'd-inline')); ?><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-outline-success">Mark approved</button><?= form_close(); ?>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/approval'), array('class' => 'd-inline', 'onsubmit' => "return confirm('Customer said no to the waiting items? They will not be billed.');")); ?><input type="hidden" name="action" value="decline"><button class="btn btn-sm btn-outline-secondary">Customer said no</button><?= form_close(); ?>
-        </div>
-        <?php endif; ?>
-        <?php endif; ?>
-        <?php if ($estimates): ?>
-        <ul class="list-unstyled small mb-0">
-            <?php foreach ($estimates as $e): ?>
-            <li class="py-1 border-top d-flex flex-wrap align-items-center gap-2">
-                <strong>Estimate #<?= (int) $e['number']; ?></strong>
-                <span><?= $money($e['amount']); ?></span>
-                <span class="badge <?= $est_badge[$e['status']] ?? 'bg-light'; ?>"><?= Crm_work_order_model::EST_STATUS[$e['status']] ?? $e['status']; ?><?= $e['response_via'] === 'whatsapp' ? ' on WhatsApp' : ($e['response_via'] === 'advisor' ? ' (advisor)' : ''); ?></span>
-                <span class="ymo-muted"><?= html_escape(date('d M, H:i', strtotime($e['sent_at']))); ?><?= $e['sent_by_name'] ? ' · '.html_escape($e['sent_by_name']) : ''; ?><?= $e['responded_at'] ? ' · answered '.html_escape(date('d M, H:i', strtotime($e['responded_at']))) : ''; ?></span>
-                <?php if ($e['pdf_object'] !== ''): ?><a href="<?= admin_url('job-cards/'.(int) $wo['id'].'/estimates/'.(int) $e['id'].'/pdf'); ?>" target="_blank">PDF</a><?php endif; ?>
-                <?php if ($e['status'] === 'failed' && $e['error'] !== ''): ?><span class="text-danger"><?= html_escape(mb_strimwidth($e['error'], 0, 140, '…')); ?></span><?php endif; ?>
-                <?php if ($edit && in_array($e['status'], array('sent', 'call_requested'), TRUE)): ?>
-                <span class="ms-auto d-flex gap-1">
-                    <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/estimates/'.(int) $e['id'].'/respond'), array('class' => 'd-inline')); ?><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-link p-0 text-success">Approved on call</button><?= form_close(); ?>
-                    ·
-                    <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/estimates/'.(int) $e['id'].'/respond'), array('class' => 'd-inline')); ?><input type="hidden" name="action" value="decline"><button class="btn btn-sm btn-link p-0 text-secondary">Declined</button><?= form_close(); ?>
-                </span>
-                <?php endif; ?>
-            </li>
-            <?php endforeach; ?>
-        </ul>
-        <?php endif; ?>
+?>
+<div class="okc" id="approval">
+    <div class="okc-h"><div><div class="okc-t">Waiting for customer OK</div><div class="okc-s"><?= $pending ? count($pending).' item'.(count($pending) > 1 ? 's' : '').' · '.$money($pending_amt) : 'Earlier WhatsApp estimates'; ?></div></div></div>
+    <?php if ($edit && $pending): ?>
+    <?= form_open($base.'/estimate', array('class' => 'mt-2', 'onsubmit' => "return confirm('Send these items to the customer on WhatsApp for approval?');")); ?>
+        <input type="hidden" name="scope" value="pending">
+        <input class="form-control form-control-sm mb-2" name="note" maxlength="300" placeholder="Short note for the customer (optional)">
+        <button class="btn btn-sm btn-success"><span class="mi mi-sm mi-leading">send</span>Send on WhatsApp (Approve / Call me)</button>
+    <?= form_close(); ?>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+        <?= form_open($base.'/approval'); ?><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-outline-success">Customer approved on call</button><?= form_close(); ?>
+        <?= form_open($base.'/approval', array('onsubmit' => "return confirm('Customer said no? Those items will not be billed.');")); ?><input type="hidden" name="action" value="decline"><button class="btn btn-sm btn-outline-secondary">Customer said no</button><?= form_close(); ?>
     </div>
-
-    <!-- Photos -->
-    <div class="ymo-card mb-3" id="photos">
-        <div class="d-flex align-items-center mb-2">
-            <h3 class="h6 mb-0">Photos <span class="ymo-muted">(<?= count($photos); ?>)</span></h3>
-        </div>
-        <?php if (!$photos): ?><p class="small ymo-muted">No photos yet. Technicians add them from their phone; you can add them here too.</p><?php endif; ?>
-        <?php
-        $by_kind = array();
-        foreach ($photos as $p) { $by_kind[$p['kind']][] = $p; }
-        foreach (Crm_work_order_model::PHOTO_KINDS as $k => $klabel): if (empty($by_kind[$k])) { continue; } ?>
-            <div class="small fw-semibold mt-2 mb-1"><?= $klabel; ?></div>
-            <div class="d-flex flex-wrap gap-2">
-            <?php foreach ($by_kind[$k] as $p): ?>
-                <div class="wo-photo">
-                    <a href="<?= admin_url('job-cards/photo/'.(int) $p['id']); ?>" target="_blank" title="<?= html_escape(date('d M, H:i', strtotime($p['created_at'])).' · '.($p['tech_name'] ?: $p['admin_name'] ?: '')); ?>">
-                        <img src="<?= admin_url('job-cards/photo/'.(int) $p['id']).'?t=1'; ?>" alt="<?= html_escape($klabel); ?>" loading="lazy" width="112" height="84">
-                    </a>
-                    <?php if ($edit): ?>
-                    <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/photos/'.(int) $p['id'].'/delete'), array('onsubmit' => "return confirm('Remove this photo?');")); ?>
-                        <button class="wo-photo-x" title="Remove">✕</button>
-                    <?= form_close(); ?>
-                    <?php endif; ?>
-                    <div class="wo-photo-by"><?= html_escape($p['tech_name'] ?: $p['admin_name'] ?: ''); ?>
-                        <?php if (!empty($can_edit)): ?> · <a href="#" class="wo-photo-send" data-url="<?= admin_url('job-cards/'.(int) $wo['id'].'/photos/'.(int) $p['id'].'/send'); ?>" title="Send to the customer on WhatsApp">Send</a><?php endif; ?>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-            </div>
+    <?php endif; ?>
+    <?php if ($estimates): ?>
+    <ul class="list-unstyled small mb-0 mt-2">
+        <?php foreach ($estimates as $e): ?>
+        <li class="py-1 border-top d-flex flex-wrap align-items-center gap-2">
+            <strong>#<?= (int) $e['number']; ?></strong> <span><?= $money($e['amount']); ?></span>
+            <span class="badge <?= $est_badge[$e['status']] ?? 'bg-light'; ?>"><?= Crm_work_order_model::EST_STATUS[$e['status']] ?? $e['status']; ?></span>
+            <span class="ymo-muted"><?= html_escape(date('d M, H:i', strtotime($e['sent_at']))); ?></span>
+            <?php if ($e['pdf_object'] !== ''): ?><a href="<?= $base.'/estimates/'.(int) $e['id'].'/pdf'; ?>" target="_blank">PDF</a><?php endif; ?>
+            <?php if ($edit && in_array($e['status'], array('sent', 'call_requested'), TRUE)): ?>
+                <?= form_open($base.'/estimates/'.(int) $e['id'].'/respond', array('class' => 'd-inline')); ?><input type="hidden" name="action" value="approve"><button class="btn btn-sm btn-link p-0 text-success">Approved on call</button><?= form_close(); ?>
+                <?= form_open($base.'/estimates/'.(int) $e['id'].'/respond', array('class' => 'd-inline')); ?><input type="hidden" name="action" value="decline"><button class="btn btn-sm btn-link p-0 text-secondary">Declined</button><?= form_close(); ?>
+            <?php endif; ?>
+        </li>
         <?php endforeach; ?>
-        <?php if (!empty($can_edit)): ?>
-        <?= form_open_multipart(admin_url('job-cards/'.(int) $wo['id'].'/photos'), array('class' => 'row g-2 align-items-end mt-2')); ?>
-            <div class="col-sm-4"><label class="small ymo-muted">Kind</label>
-                <select class="form-select form-select-sm" name="kind"><?php foreach (Crm_work_order_model::PHOTO_KINDS as $k => $klabel): ?><option value="<?= $k; ?>"><?= $klabel; ?></option><?php endforeach; ?></select></div>
-            <div class="col-sm-5"><label class="small ymo-muted">Photos</label><input class="form-control form-control-sm" type="file" name="photos[]" accept="image/*" multiple required></div>
-            <div class="col-sm-3"><button class="btn btn-sm btn-outline-primary w-100 text-nowrap">Upload</button></div>
-        <?= form_close(); ?>
+    </ul>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+
+<!-- Payment -->
+<div class="okc" id="payment">
+    <div class="okc-h">
+        <div><div class="okc-t">Payment details</div><div class="okc-s">Payment received by the customer.</div></div>
+        <?php if ($can): ?>
+        <div class="dropdown">
+            <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="Payment options"><span class="mi">more_vert</span></button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <?php if ($invoice && (float) $invoice['balance'] > 0): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgPay">Record payment</button></li><?php endif; ?>
+                <?php if (!$invoice && !in_array($st, array('draft', 'returned'), TRUE)): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgInvoice">Generate invoice</button></li><?php endif; ?>
+                <?php if ($invoice): ?><li><a class="dropdown-item" href="<?= admin_url('invoices/'.(int) $invoice['id']); ?>">Open invoice <?= html_escape($invoice['invoice_number']); ?></a></li><?php endif; ?>
+                <li><a class="dropdown-item" href="<?= admin_url('payments'); ?>">All payments</a></li>
+            </ul>
+        </div>
         <?php endif; ?>
     </div>
+    <div class="ok-pay">
+        <div><div class="k">Total amount</div><div class="v"><?= $money($wo['grand_total']); ?></div></div>
+        <div><div class="k">Received</div><div class="v am-green"><?= $money($received); ?></div></div>
+        <div><div class="k">Outstanding</div><div class="v <?= $due > 0.5 ? 'am-red' : 'am-green'; ?>"><?= $money($due); ?></div></div>
+    </div>
+    <?php $old = array_filter($invoices, function ($x) { return $x['status'] === 'cancelled'; }); if ($old): ?>
+        <div class="small ymo-muted mt-2">Cancelled: <?php foreach (array_values($old) as $i => $x): ?><?= $i ? ', ' : ''; ?><a class="ymo-muted" href="<?= admin_url('invoices/'.(int) $x['id']); ?>"><?= html_escape($x['invoice_number']); ?></a><?php endforeach; ?></div>
+    <?php endif; ?>
+</div>
 
-    <!-- Activity -->
-    <div class="ymo-card mb-3" id="activity">
-        <h3 class="h6">Activity</h3>
-        <?php if (!empty($can_edit)): ?>
-        <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/note'), array('class' => 'd-flex gap-2 mb-2')); ?>
-            <input class="form-control form-control-sm" name="note" maxlength="500" placeholder="Add a note for the team (technicians see it on their phone)" required>
-            <button class="btn btn-sm btn-outline-secondary">Add</button>
-        <?= form_close(); ?>
-        <?php endif; ?>
-        <?php if (!$events): ?><p class="small ymo-muted mb-0">Nothing yet.</p><?php endif; ?>
-        <ul class="list-unstyled small mb-0">
-            <?php foreach ($events as $e): $is_note = in_array($e['type'], array('note', 'tech_note'), TRUE); ?>
-                <li class="mb-1 <?= $is_note ? 'wo-note' : ''; ?>"><span class="ymo-muted"><?= html_escape(date('d M, H:i', strtotime($e['created_at']))); ?></span> · <?php if ($e['type'] === 'tech_note'): ?><span class="badge bg-warning text-dark">From workshop</span> <?php endif; ?><?= html_escape($e['detail']); ?><?php if (!empty($e['tech_name'])): ?> <span class="ymo-muted">— <?= html_escape($e['tech_name']); ?> (technician)</span><?php elseif (!empty($e['admin_name'])): ?> <span class="ymo-muted">— <?= html_escape($e['admin_name']); ?></span><?php endif; ?></li>
-            <?php endforeach; ?>
-        </ul>
+<!-- Photos -->
+<div class="okc" id="photos">
+    <div class="ok-photos">
+        <?php if ($can): ?><label class="ok-addimg" data-bs-toggle="modal" data-bs-target="#dlgPhoto" title="Add photos"><span class="mi">add_photo_alternate</span></label><?php endif; ?>
+        <?php foreach ($photos as $p): $k = Crm_work_order_model::PHOTO_KINDS[$p['kind']] ?? ''; ?>
+        <div class="text-center" style="flex:0 0 auto">
+            <a href="<?= admin_url('job-cards/photo/'.(int) $p['id']); ?>" target="_blank" title="<?= html_escape($k.' · '.date('d M, H:i', strtotime($p['created_at'])).' · '.($p['tech_name'] ?: $p['admin_name'] ?: '')); ?>"><img src="<?= admin_url('job-cards/photo/'.(int) $p['id']).'?t=1'; ?>" alt="<?= html_escape($k); ?>" loading="lazy"></a>
+            <div class="small ymo-muted" style="font-size:.7rem"><?= html_escape($k); ?>
+                <?php if ($can): ?> · <a href="#" class="wo-photo-send" data-url="<?= $base.'/photos/'.(int) $p['id'].'/send'; ?>">Send</a><?php endif; ?>
+                <?php if ($edit): ?> · <?= form_open($base.'/photos/'.(int) $p['id'].'/delete', array('class' => 'd-inline', 'onsubmit' => "return confirm('Remove this photo?');")); ?><button class="btn btn-link p-0 text-danger" style="font-size:.7rem;min-height:0">✕</button><?= form_close(); ?><?php endif; ?>
+            </div>
+        </div>
+        <?php endforeach; ?>
     </div>
 </div>
 
-<div class="col-lg-4">
-    <!-- Invoice & payment -->
-    <?php $this->load->library('job_invoice_service'); $ifmt = function ($n) { return Work_order_customer_money::fmt($n); }; ?>
-    <div class="ymo-card mb-3" id="invoice">
-        <h3 class="h6">Invoice &amp; payment</h3>
-        <?php if ($invoice): $ib = array('unpaid' => 'bg-danger', 'partly_paid' => 'bg-warning text-dark', 'paid' => 'bg-success'); ?>
-            <div class="d-flex justify-content-between align-items-start">
-                <div><a class="fw-semibold" href="<?= admin_url('invoices/'.(int) $invoice['id']); ?>"><?= html_escape($invoice['invoice_number']); ?></a>
-                    <span class="badge <?= $ib[$invoice['status']] ?? 'bg-light'; ?>"><?= Crm_billing_model::STATUS[$invoice['status']]; ?></span>
-                    <div class="small ymo-muted"><?= html_escape(date('d M Y', strtotime($invoice['invoice_date']))); ?><?= $invoice['sent_at'] ? ' · sent on WhatsApp' : ''; ?></div></div>
-                <div class="text-end"><div class="fw-semibold"><?= $ifmt($invoice['grand_total']); ?></div>
-                    <?php if ((float) $invoice['balance'] > 0): ?><div class="small text-danger"><?= $ifmt($invoice['balance']); ?> due</div><?php else: ?><div class="small text-success">Paid</div><?php endif; ?></div>
-            </div>
-            <?php if (abs((float) $invoice['grand_total'] - round((float) $wo['grand_total'])) >= 1): ?>
-                <div class="alert alert-warning small py-1 px-2 mt-2 mb-0">The work order total (<?= $ifmt($wo['grand_total']); ?>) changed after this invoice. Cancel and raise it again if the bill should change.</div>
-            <?php endif; ?>
-            <?php if (!empty($can_edit)): ?>
-            <div class="d-flex flex-wrap gap-2 mt-2">
-                <a class="btn btn-sm btn-outline-secondary" href="<?= admin_url('invoices/'.(int) $invoice['id'].'/pdf'); ?>" target="_blank">PDF</a>
-                <?= form_open(admin_url('invoices/'.(int) $invoice['id'].'/send'), array('class' => 'd-inline', 'onsubmit' => "return confirm('Send the invoice to the customer on WhatsApp?');")); ?><input type="hidden" name="kind" value="invoice"><input type="hidden" name="back" value="job"><button class="btn btn-sm btn-success">Send on WhatsApp</button><?= form_close(); ?>
-            </div>
-            <?php if ((float) $invoice['balance'] > 0): ?><div class="mt-2"><?php $this->load->view('admin/billing/_payment_form', array('inv' => $invoice, 'accounts' => $pay_accounts, 'back' => 'job')); ?></div><?php endif; ?>
-            <?php endif; ?>
-        <?php elseif (!empty($can_edit) && $wo['status'] !== 'draft' && $wo['status'] !== 'returned'): ?>
-            <?php if (trim((string) ($billing['bill_gstin'] ?? '')) === ''): ?>
-                <p class="small text-danger mb-2">Add the GSTIN in <a href="<?= admin_url('billing-setup'); ?>">Billing setup</a> before raising invoices.</p>
-            <?php endif; ?>
-            <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/invoice'), array('onsubmit' => "return confirm('Raise the invoice now? Its number is final.');")); ?>
-                <div class="row g-2">
-                    <div class="col-6"><label class="small ymo-muted">Invoice date</label><input class="form-control form-control-sm" type="date" name="invoice_date" value="<?= date('Y-m-d'); ?>"></div>
-                    <div class="col-6"><label class="small ymo-muted">GST</label><select class="form-select form-select-sm" name="gst_type"><option value="intra">CGST + SGST</option><option value="inter">IGST (other state)</option></select></div>
-                    <div class="col-12"><a class="small" data-bs-toggle="collapse" href="#wo-b2b">Company bill (customer GSTIN / name / address)</a>
-                        <div class="collapse" id="wo-b2b"><div class="row g-2 mt-1">
-                            <div class="col-12"><input class="form-control form-control-sm" name="bill_name" maxlength="160" placeholder="Bill to name (default: <?= html_escape($wo['customer_name']); ?>)"></div>
-                            <div class="col-12"><input class="form-control form-control-sm text-uppercase" name="bill_gstin" maxlength="15" placeholder="Customer GSTIN"></div>
-                            <div class="col-12"><textarea class="form-control form-control-sm" name="bill_address" rows="2" maxlength="400" placeholder="Billing address"></textarea></div>
-                        </div></div></div>
-                </div>
-                <button class="btn btn-sm btn-primary mt-2"><span class="mi mi-sm mi-leading">receipt_long</span>Raise invoice (<?= $ifmt(round((float) $wo['grand_total'])); ?>)</button>
-            <?= form_close(); ?>
+<!-- Workshop instruction -->
+<div class="okc">
+    <div class="ok-kv p-0">
+        <div class="ok-kvg"><div><div class="k">Workshop instruction</div><div class="v"><?= trim((string) $wo['instructions']) !== '' ? html_escape($wo['instructions']) : '--'; ?></div></div></div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgInstr" aria-label="Change workshop instruction"><span class="mi">edit</span></button><?php endif; ?>
+        <a class="ok-pen" href="#activity" aria-label="History"><span class="mi">history</span></a>
+    </div>
+</div>
+
+<!-- Activity -->
+<div class="okc" id="activity">
+    <div class="okc-t mb-2" style="font-size:1.05rem">Activity</div>
+    <?php if ($can): ?>
+    <?= form_open($base.'/note', array('class' => 'd-flex gap-2 mb-2')); ?>
+        <input class="form-control form-control-sm" name="note" maxlength="500" placeholder="Note for the team (technicians see it)" required>
+        <button class="btn btn-sm btn-outline-secondary text-nowrap">Add</button>
+    <?= form_close(); ?>
+    <?php endif; ?>
+    <?php if (!$events): ?><p class="small ymo-muted mb-0">Nothing yet.</p><?php endif; ?>
+    <ul class="list-unstyled small mb-0">
+        <?php foreach ($events as $i => $e): $is_note = in_array($e['type'], array('note', 'tech_note'), TRUE); ?>
+            <li class="mb-1 <?= $is_note ? 'wo-note' : ''; ?> <?= $i >= 8 ? 'd-none ok-more-ev' : ''; ?>" <?= $is_note ? 'style="background:#fff8e1;border-radius:.3rem;padding:.15rem .35rem"' : ''; ?>><span class="ymo-muted"><?= html_escape(date('d M, H:i', strtotime($e['created_at']))); ?></span> · <?php if ($e['type'] === 'tech_note'): ?><span class="badge bg-warning text-dark">From workshop</span> <?php endif; ?><?= html_escape($e['detail']); ?><?php if (!empty($e['tech_name'])): ?> <span class="ymo-muted">— <?= html_escape($e['tech_name']); ?> (technician)</span><?php elseif (!empty($e['admin_name'])): ?> <span class="ymo-muted">— <?= html_escape($e['admin_name']); ?></span><?php endif; ?></li>
+        <?php endforeach; ?>
+    </ul>
+    <?php if (count($events) > 8): ?><button class="btn btn-link btn-sm p-0" type="button" onclick="document.querySelectorAll('.ok-more-ev').forEach(function(x){x.classList.remove('d-none')});this.remove()">Show all</button><?php endif; ?>
+</div>
+
+<!-- Stage button -->
+<?php if ($can): ?>
+<div class="ok-bar">
+    <?php if ($st === 'draft'): ?>
+        <?php if (!$lines): ?>
+            <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi">arrow_back</span>Returned</button>
         <?php else: ?>
-            <p class="small ymo-muted mb-0"><?= $wo['status'] === 'draft' ? 'Start the work first; raise the invoice when the car is ready.' : 'No invoice.'; ?></p>
+            <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgStart"><span class="mi">play_arrow</span>Start</button>
         <?php endif; ?>
-        <?php $old = array_filter($invoices, function ($x) { return $x['status'] === 'cancelled'; }); if ($old): ?>
-            <div class="small ymo-muted mt-2">Cancelled: <?php foreach ($old as $i => $x): ?><?= $i ? ', ' : ''; ?><a class="ymo-muted" href="<?= admin_url('invoices/'.(int) $x['id']); ?>"><?= html_escape($x['invoice_number']); ?></a><?php endforeach; ?></div>
-        <?php endif; ?>
-    </div>
+    <?php elseif ($st === 'in_progress'): ?>
+        <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgHold"><span class="mi">pause</span>On hold</button>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReady"><span class="mi">check</span>Ready</button>
+    <?php elseif ($st === 'on_hold'): ?>
+        <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi">arrow_back</span>Returned</button>
+        <?= form_open($base.'/status', array('class' => 'flex-grow-1')); ?><input type="hidden" name="to" value="in_progress"><button class="ok-btn ok-fill"><span class="mi">play_arrow</span>Resume</button><?= form_close(); ?>
+    <?php elseif ($st === 'ready' && !$invoice): ?>
+        <?= form_open($base.'/status', array('class' => 'flex-grow-1', 'onsubmit' => "return confirm('Back to work?');")); ?><input type="hidden" name="to" value="in_progress"><button class="ok-btn"><span class="mi">replay</span>Back to work</button><?= form_close(); ?>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgInvoice">Generate invoice</button>
+    <?php elseif ($st === 'ready'): ?>
+        <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgDelivered"><span class="mi">done_all</span>Delivered</button>
+    <?php else: ?>
+        <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReopen"><span class="mi">lock_open</span>Reopen</button>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+</div>
 
-    <!-- Details -->
-    <div class="ymo-card mb-3" id="details">
-        <h3 class="h6">Job details</h3>
-        <?= form_open(admin_url('job-cards/'.(int) $wo['id'].'/update')); ?>
-        <fieldset <?= empty($can_edit) ? 'disabled' : ''; ?>>
-            <div class="row g-2">
-                <div class="col-6"><label class="small ymo-muted">Workshop</label>
-                    <select class="form-select form-select-sm" name="workshop"><?php foreach ($workshops as $slug => $w): ?><option value="<?= html_escape($slug); ?>" <?= $wo['workshop'] === $slug ? 'selected' : ''; ?>><?= html_escape($w['label']); ?></option><?php endforeach; ?></select></div>
-                <div class="col-6"><label class="small ymo-muted">Car came by</label>
-                    <select class="form-select form-select-sm" name="booking_type">
-                        <?php foreach (array('workshop' => 'Drive-in', 'pickup' => 'Our pick-up', 'doorstep' => 'Doorstep') as $k => $lbl): ?><option value="<?= $k; ?>" <?= $wo['booking_type'] === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?>
-                    </select></div>
-                <div class="col-6"><label class="small ymo-muted">Odometer (km)</label><input class="form-control form-control-sm" type="number" min="0" name="odometer_km" value="<?= html_escape((string) $wo['odometer_km']); ?>"></div>
-                <div class="col-6"><label class="small ymo-muted">Fuel type</label>
-                    <select class="form-select form-select-sm" name="fuel_type"><option value="">—</option><?php foreach (array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['fuel_type'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
-                <div class="col-6"><label class="small ymo-muted">Transmission</label>
-                    <select class="form-select form-select-sm" name="transmission"><option value="">—</option><?php foreach (array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['transmission'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
-                <div class="col-12"><?php $this->load->view('admin/work_orders/_fuel_gauge', array('value' => $wo['fuel_pct'], 'id' => 'wo_fuel_edit')); ?></div>
-                <div class="col-6"><label class="small ymo-muted">Service advisor</label>
-                    <select class="form-select form-select-sm" name="advisor_id"><option value="">—</option><?php foreach ($admins as $a): ?><option value="<?= (int) $a['id']; ?>" <?= (int) $wo['advisor_id'] === (int) $a['id'] ? 'selected' : ''; ?>><?= html_escape($a['name']); ?></option><?php endforeach; ?></select></div>
-                <div class="col-6"><label class="small ymo-muted">Bay</label><input class="form-control form-control-sm" name="bay" maxlength="20" value="<?= html_escape($wo['bay']); ?>"></div>
-                <div class="col-12"><label class="small ymo-muted">Technicians</label>
-                    <div class="border rounded p-2" style="max-height:9rem;overflow:auto">
-                        <?php foreach ($tech_list as $a): ?>
-                            <label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="technicians[]" value="<?= (int) $a['id']; ?>" <?= in_array((int) $a['id'], $tech_ids, TRUE) ? 'checked' : ''; ?>> <span class="form-check-label"><?= html_escape($a['name']); ?><?php if ($a['workshop'] !== '' && isset($workshops[$a['workshop']])): ?> <span class="ymo-muted">· <?= html_escape($workshops[$a['workshop']]['label']); ?></span><?php endif; ?></span></label>
-                        <?php endforeach; ?>
-                        <?php if (!$tech_list): ?><span class="small ymo-muted">No technicians yet.<?php if (crm_can('technicians.manage')): ?> <a href="<?= admin_url('technicians'); ?>">Add them</a> so they can use the phone screen.<?php endif; ?></span><?php endif; ?>
-                    </div></div>
-                <div class="col-12"><label class="small ymo-muted">Expected delivery</label><input class="form-control form-control-sm" type="datetime-local" name="expected_delivery_at" value="<?= $wo['expected_delivery_at'] ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
-                <div class="col-12"><label class="small ymo-muted">Customer complaint</label><textarea class="form-control form-control-sm" name="complaint" rows="2" maxlength="3000"><?= html_escape((string) $wo['complaint']); ?></textarea></div>
-                <div class="col-12"><label class="small ymo-muted">Workshop instructions</label><textarea class="form-control form-control-sm" name="instructions" rows="2" maxlength="3000" placeholder="For the technicians, e.g. keep old parts in the boot"><?= html_escape((string) $wo['instructions']); ?></textarea></div>
-                <div class="col-12">
-                    <a class="small" data-bs-toggle="collapse" href="#wo-lpo" role="button">Company / insurance LPO<?= $wo['lpo_number'] !== '' ? ': '.html_escape($wo['lpo_number']) : ''; ?></a>
-                    <div class="collapse <?= $wo['lpo_number'] !== '' ? 'show' : ''; ?>" id="wo-lpo"><div class="row g-2 mt-1">
-                        <div class="col-12"><input class="form-control form-control-sm" name="lpo_number" maxlength="40" placeholder="LPO number" value="<?= html_escape($wo['lpo_number']); ?>"></div>
-                        <div class="col-6"><input class="form-control form-control-sm" type="date" name="lpo_date" value="<?= html_escape((string) $wo['lpo_date']); ?>"></div>
-                        <div class="col-6"><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="lpo_amount" placeholder="Amount" value="<?= html_escape((string) $wo['lpo_amount']); ?>"></div>
-                    </div></div>
-                </div>
-                <div class="col-12"><label class="small ymo-muted" for="wo_tags">Tags <span class="ymo-muted">(comma separated, e.g. PUNE G1, REPEAT)</span></label>
-                    <input class="form-control form-control-sm" id="wo_tags" name="tags" maxlength="255" list="wo_tag_list" value="<?= html_escape((string) ($wo['tags'] ?? '')); ?>" autocomplete="off">
-                    <datalist id="wo_tag_list"><?php foreach ($tag_list as $t): ?><option value="<?= html_escape($t); ?>"></option><?php endforeach; ?></datalist>
-                    <?php if ($tag_list): ?><div class="d-flex flex-wrap gap-1 mt-1"><?php foreach (array_slice($tag_list, 0, 10) as $t): ?><button type="button" class="btn btn-sm btn-light border py-0 px-2 wo-tag-add" style="min-height:0;font-size:.75rem" data-tag="<?= html_escape($t); ?>">+ <?= html_escape($t); ?></button><?php endforeach; ?></div><?php endif; ?>
-                </div>
-            </div>
-            <label class="form-check small mt-2 mb-0"><input class="form-check-input" type="checkbox" name="notify_customer" value="1" <?= (int) $wo['notify_customer'] ? 'checked' : ''; ?>> <span class="form-check-label">WhatsApp the customer when work starts, the car is ready and when delivered</span></label>
-            <?php if (!empty($can_edit)): ?><button class="btn btn-sm btn-primary mt-3">Save details</button><?php endif; ?>
-        </fieldset>
-        <?= form_close(); ?>
-    </div>
+<?php if ($can): ?>
+<!-- ===== Dialogs ===== -->
+<?php
+$dlg_open = function ($id, $title, $action = NULL, $attrs = array()) {
+    $h = '<div class="modal fade ok-dlg" id="'.$id.'" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">';
+    if ($action) { $h .= form_open($action, $attrs); }
+    return $h.'<div class="modal-header pb-1"><h5 class="modal-title">'.$title.'</h5></div><div class="modal-body pt-2">';
+};
+$dlg_close = function ($ok = 'Save', $has_form = TRUE) {
+    return '</div><div class="modal-footer pt-0"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>'
+        .($has_form ? '<button class="btn btn-link">'.$ok.'</button>' : '').'</div>'.($has_form ? form_close() : '').'</div></div></div>';
+};
+$ro = html_escape($wo['ro_number']);
+?>
+<?= $dlg_open('dlgStart', 'Start working?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="in_progress">
+    <p><?= $ro; ?> will be marked as In progress for your account and all synced devices.</p>
+    <div class="ok-fld mb-0"><label>Expected delivery</label><input type="datetime-local" name="expected_delivery_at" value="<?= !empty($wo['expected_delivery_at']) ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : date('Y-m-d', strtotime('+1 day')).'T18:00'; ?>"></div>
+<?= $dlg_close('Start working'); ?>
 
-    <!-- Car history -->
-    <div class="ymo-card mb-3">
-        <h3 class="h6">This car's earlier work orders</h3>
-        <?php if (!$history): ?><p class="small ymo-muted mb-0">None in the CRM yet.</p><?php endif; ?>
-        <ul class="list-unstyled small mb-0">
-            <?php foreach ($history as $h): ?>
-                <li class="mb-1"><a href="<?= admin_url('job-cards/'.(int) $h['id']); ?>"><?= html_escape($h['ro_number']); ?></a> · <?= html_escape(date('d M Y', strtotime($h['created_at']))); ?> · <?= $S[$h['status']] ?? $h['status']; ?> · <?= $money($h['grand_total']); ?><?= $h['odometer_km'] !== NULL ? ' · '.number_format((int) $h['odometer_km']).' km' : ''; ?></li>
+<?= $dlg_open('dlgHold', 'On hold?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="on_hold">
+    <p><?= $ro; ?> will be marked as On hold.</p>
+    <div class="ok-fld mb-0"><label>Reason</label><input name="note" maxlength="200" placeholder="e.g. Waiting for parts, customer approval" required></div>
+<?= $dlg_close('On hold'); ?>
+
+<?= $dlg_open('dlgReady', 'Ready to delivery?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="ready">
+    <p class="mb-0"><?= $ro; ?> will be marked as Ready for your account and all synced devices.<?= (int) $wo['notify_customer'] ? ' The customer gets a WhatsApp message.' : ''; ?></p>
+<?= $dlg_close('Ready to delivery'); ?>
+
+<?= $dlg_open('dlgDelivered', 'Delivered?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="delivered">
+    <p class="mb-0"><?= $ro; ?> will be marked as Delivered.<?= !empty($wo['booking_id']) ? ' The booking is marked Completed and the customer gets the usual message.' : ''; ?><?= $invoice && (float) $invoice['balance'] > 0 ? ' <strong>'.$ifmt($invoice['balance']).' is still due.</strong>' : ''; ?></p>
+<?= $dlg_close('Delivered'); ?>
+
+<?= $dlg_open('dlgReturned', 'Returned?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="returned">
+    <p><?= $ro; ?> will be marked as Returned (the car went back without the work).</p>
+    <div class="ok-fld mb-0"><label>Reason</label><input name="note" maxlength="200" required></div>
+<?= $dlg_close('Returned'); ?>
+
+<?= $dlg_open('dlgReopen', 'Reopen?', $base.'/status'); ?>
+    <input type="hidden" name="to" value="in_progress">
+    <p class="mb-0"><?= $ro; ?> goes back to In progress.</p>
+<?= $dlg_close('Reopen'); ?>
+
+<?= $dlg_open('dlgInvoice', 'Generate invoice?', admin_url('job-cards/'.(int) $wo['id'].'/invoice')); ?>
+    <p>Invoice for <?= $ifmt(round((float) $wo['grand_total'])); ?> will be generated. Its number is final.</p>
+    <?php if (trim((string) ($billing['bill_gstin'] ?? '')) === ''): ?><p class="small text-danger">Add the GSTIN in <a href="<?= admin_url('billing-setup'); ?>">Billing setup</a> first.</p><?php endif; ?>
+    <div class="ok-grid2"><div class="ok-fld"><label>Invoice date</label><input type="date" name="invoice_date" value="<?= date('Y-m-d'); ?>"></div>
+        <div class="ok-fld"><label>GST</label><select name="gst_type"><option value="intra">CGST + SGST</option><option value="inter">IGST (other state)</option></select></div></div>
+    <a class="small" data-bs-toggle="collapse" href="#woB2b">Company bill (customer GSTIN / name / address)</a>
+    <div class="collapse pt-3" id="woB2b">
+        <div class="ok-fld"><label>Bill to name</label><input name="bill_name" maxlength="160" placeholder="<?= html_escape($wo['customer_name']); ?>"></div>
+        <div class="ok-fld"><label>Customer GSTIN</label><input name="bill_gstin" maxlength="15" class="text-uppercase"></div>
+        <div class="ok-fld"><label>Billing address</label><textarea name="bill_address" rows="2" maxlength="400"></textarea></div>
+    </div>
+<?= $dlg_close('Generate invoice'); ?>
+
+<?php if ($invoice && (float) $invoice['balance'] > 0): ?>
+<?= $dlg_open('dlgPay', 'Record payment'); ?>
+    <?php $this->load->view('admin/billing/_payment_form', array('inv' => $invoice, 'accounts' => $pay_accounts, 'back' => 'job')); ?>
+<?= $dlg_close('', FALSE); ?>
+<?php endif; ?>
+
+<?= $dlg_open('dlgOdo', 'Odometer &amp; fuel', $base.'/field'); ?>
+    <div class="ok-fld"><label>Odometer (KMs)</label><input type="number" min="0" name="odometer_km" inputmode="numeric" value="<?= html_escape((string) $wo['odometer_km']); ?>"></div>
+    <?php $this->load->view('admin/work_orders/_fuel_gauge', array('value' => $wo['fuel_pct'], 'id' => 'wo_fuel_edit')); ?>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgLpo', 'LPO', $base.'/field'); ?>
+    <div class="ok-fld"><label>LPO number</label><input name="lpo_number" maxlength="40" value="<?= html_escape($wo['lpo_number']); ?>"></div>
+    <div class="ok-grid2"><div class="ok-fld"><label>LPO date</label><input type="date" name="lpo_date" value="<?= html_escape((string) $wo['lpo_date']); ?>"></div>
+        <div class="ok-fld"><label>LPO amount</label><input type="number" step="0.01" min="0" name="lpo_amount" value="<?= html_escape((string) $wo['lpo_amount']); ?>"></div></div>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgRemark', 'Customer remark', $base.'/field'); ?>
+    <div class="ok-fld mb-0"><label>Customer remark</label><textarea name="complaint" rows="4" maxlength="3000"><?= html_escape((string) $wo['complaint']); ?></textarea></div>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgInstr', 'Workshop instruction', $base.'/field'); ?>
+    <div class="ok-fld mb-0"><label>For the technicians</label><textarea name="instructions" rows="4" maxlength="3000" placeholder="e.g. keep old parts in the boot"><?= html_escape((string) $wo['instructions']); ?></textarea></div>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgTags', 'Work order tags', $base.'/field'); ?>
+    <div class="ok-fld"><label>Tags (comma separated)</label><input id="wo_tags" name="tags" maxlength="255" list="wo_tag_list" value="<?= html_escape((string) ($wo['tags'] ?? '')); ?>" autocomplete="off"></div>
+    <datalist id="wo_tag_list"><?php foreach ($tag_list as $t): ?><option value="<?= html_escape($t); ?>"></option><?php endforeach; ?></datalist>
+    <?php if ($tag_list): ?><div class="d-flex flex-wrap gap-1"><?php foreach (array_slice($tag_list, 0, 12) as $t): ?><button type="button" class="btn btn-sm btn-light border py-0 px-2 wo-tag-add" style="min-height:0;font-size:.78rem" data-tag="<?= html_escape($t); ?>">+ <?= html_escape($t); ?></button><?php endforeach; ?></div><?php endif; ?>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgList', 'Add', $base.'/items/add'); ?>
+    <input type="hidden" name="kind" value="assets">
+    <div class="ok-fld mb-1"><label>One per line</label><textarea name="text" rows="3" maxlength="2000" required></textarea></div>
+    <div class="small ymo-muted">Plain text. Add several at once, one on each line.</div>
+<?= $dlg_close('Add'); ?>
+
+<?= $dlg_open('dlgTechs', 'Assigned to', $base.'/assign'); ?>
+    <input type="hidden" name="techs_sent" value="1">
+    <?php if (!$tech_list): ?><p class="small ymo-muted">No technicians yet.<?php if (crm_can('technicians.manage')): ?> <a href="<?= admin_url('technicians'); ?>">Add them</a>.<?php endif; ?></p><?php endif; ?>
+    <?php foreach ($tech_list as $a): ?>
+        <label class="d-flex align-items-center gap-3 py-2 border-bottom"><input class="form-check-input m-0" type="checkbox" name="technicians[]" value="<?= (int) $a['id']; ?>" <?= in_array((int) $a['id'], $tech_ids, TRUE) ? 'checked' : ''; ?>><span><?= html_escape($a['name']); ?><?php if ($a['workshop'] !== '' && isset($workshops[$a['workshop']])): ?> <span class="ymo-muted small">· <?= html_escape($workshops[$a['workshop']]['label']); ?></span><?php endif; ?></span></label>
+    <?php endforeach; ?>
+<?= $dlg_close(); ?>
+
+<?= $dlg_open('dlgPhoto', 'Add photos', $base.'/photos', array('enctype' => 'multipart/form-data')); ?>
+    <div class="ok-fld"><label>Kind</label><select name="kind"><?php foreach (Crm_work_order_model::PHOTO_KINDS as $k => $kl): ?><option value="<?= $k; ?>" <?= $k === 'before' && $st === 'draft' ? 'selected' : ''; ?>><?= $kl; ?></option><?php endforeach; ?></select></div>
+    <input class="form-control" type="file" name="photos[]" accept="image/*" multiple required>
+<?= $dlg_close('Upload'); ?>
+
+<?= $dlg_open('dlgNewEst', 'New estimate?', admin_url('estimates/from-wo/'.(int) $wo['id'])); ?>
+    <p class="mb-0">An estimate (next ES number) is made for this car with the services and parts on <?= $ro; ?>. Change it, share the link with the customer, and copy the approved items back here.</p>
+<?= $dlg_close('Create estimate'); ?>
+
+<?= $dlg_open('dlgJob', 'Job details', $base.'/field'); ?>
+    <input type="hidden" name="notify_sent" value="1">
+    <div class="ok-grid2">
+        <div class="ok-fld"><label>Workshop</label><select name="workshop"><?php foreach ($workshops as $slug => $w): ?><option value="<?= html_escape($slug); ?>" <?= $wo['workshop'] === $slug ? 'selected' : ''; ?>><?= html_escape($w['label']); ?></option><?php endforeach; ?></select></div>
+        <div class="ok-fld"><label>Booking type</label><select name="booking_type"><?php foreach (array('workshop' => 'Walk-in', 'pickup' => 'Our pick-up', 'doorstep' => 'Doorstep') as $k => $lbl): ?><option value="<?= $k; ?>" <?= $wo['booking_type'] === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+        <div class="ok-fld"><label>Fuel type</label><select name="fuel_type"><option value="">—</option><?php foreach (array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['fuel_type'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+        <div class="ok-fld"><label>Transmission</label><select name="transmission"><option value="">—</option><?php foreach (array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['transmission'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
+    </div>
+    <div class="ok-fld"><label>Expected delivery</label><input type="datetime-local" name="expected_delivery_at" value="<?= $wo['expected_delivery_at'] ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
+    <label class="form-check small"><input class="form-check-input" type="checkbox" name="notify_customer" value="1" <?= (int) $wo['notify_customer'] ? 'checked' : ''; ?>> <span class="form-check-label">WhatsApp the customer when work starts, the car is ready and when delivered</span></label>
+<?= $dlg_close(); ?>
+
+<?php $this->load->view('admin/work_orders/_item_picker', array('base' => $base, 'noun' => 'Work order', 'tech_list' => $tech_list, 'ask' => TRUE)); ?>
+<?php endif; ?>
+
+<!-- Status timeline -->
+<div class="modal fade" id="dlgTimeline" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header border-0"><div><h5 class="modal-title fw-bold mb-0">Status timeline</h5><div class="small">Work order · #<?= html_escape($wo['ro_number']); ?></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body pt-0">
+        <ul class="ok-tl">
+            <?php foreach ($status_log as $e): $ic = $tlico($e); ?>
+            <li><span class="ok-tli" style="background:<?= $ic[1]; ?>"><span class="mi"><?= $ic[0]; ?></span></span>
+                <div><div class="ok-tlt"><?= $ic[2]; ?></div><div class="ok-tls"><?= html_escape($e['detail']); ?> · <?= html_escape(date('D - d M Y h:i A', strtotime($e['created_at']))); ?><?= !empty($e['tech_name']) ? ' by '.html_escape($e['tech_name']) : (!empty($e['admin_name']) ? ' by '.html_escape($e['admin_name']) : ''); ?></div></div></li>
+            <?php endforeach; ?>
+            <?php foreach ($es_list as $e): ?>
+            <li><span class="ok-tli" style="background:#e53935"><span class="mi">calculate</span></span>
+                <div><div class="ok-tlt"><a href="<?= admin_url('estimates/'.(int) $e['id']); ?>">Estimate <?= html_escape($e['es_number']); ?></a></div><div class="ok-tls"><?= Crm_estimate_model::STATUSES[$e['status']] ?? $e['status']; ?> · created <?= html_escape(date('D - d M Y h:i A', strtotime($e['created_at']))); ?><?= $e['created_by_name'] ? ' by '.html_escape($e['created_by_name']) : ''; ?></div></div></li>
             <?php endforeach; ?>
         </ul>
     </div>
-</div>
-</div>
+</div></div></div>
+
+<!-- Car history -->
+<div class="modal fade ok-dlg" id="dlgHistory" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header pb-1"><h5 class="modal-title">This car's earlier work orders</h5></div>
+    <div class="modal-body pt-1">
+        <?php if (!$history): ?><p class="small ymo-muted mb-0">None in the CRM yet.</p><?php endif; ?>
+        <ul class="list-unstyled small mb-0"><?php foreach ($history as $h): ?><li class="py-1 border-bottom"><a href="<?= admin_url('job-cards/'.(int) $h['id']); ?>"><?= html_escape($h['ro_number']); ?></a> · <?= html_escape(date('d M Y', strtotime($h['created_at']))); ?> · <?= $S[$h['status']] ?? $h['status']; ?> · <?= $money($h['grand_total']); ?><?= $h['odometer_km'] !== NULL ? ' · '.number_format((int) $h['odometer_km']).' km' : ''; ?></li><?php endforeach; ?></ul>
+    </div>
+    <div class="modal-footer pt-0"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Close</button></div>
+</div></div></div>
 
 <script>
 (function () {
-    // Quick tag buttons add a tag to the Tags box.
+    var csrfName = <?= json_encode($this->security->get_csrf_token_name()); ?>;
+    function csrf() { var i = document.querySelector('input[name="' + csrfName + '"]'); return i ? i.value : <?= json_encode($this->security->get_csrf_hash()); ?>; }
+    function post(url, data) {
+        var fd = new FormData(); fd.append(csrfName, csrf());
+        Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (d.csrf) { document.querySelectorAll('input[name="' + csrfName + '"]').forEach(function (i) { i.value = d.csrf; }); } return d; });
+    }
+    // Supervisor: saved as soon as it changes, at any stage.
+    var adv = document.getElementById('woAdvisor');
+    if (adv && !adv.disabled) {
+        adv.addEventListener('change', function () {
+            adv.disabled = true;
+            post(<?= json_encode($base.'/assign'); ?>, { advisor_id: adv.value }).then(function () { adv.disabled = false; }).catch(function () { adv.disabled = false; alert('Could not save. Check the connection and try again.'); });
+        });
+    }
+    // Assets / Issues dialog: one dialog, two lists.
+    var dl = document.getElementById('dlgList');
+    if (dl) {
+        dl.addEventListener('show.bs.modal', function (e) {
+            var b = e.relatedTarget; if (!b) { return; }
+            dl.querySelector('[name=kind]').value = b.getAttribute('data-kind');
+            dl.querySelector('.modal-title').textContent = b.getAttribute('data-title');
+            dl.querySelector('textarea').placeholder = b.getAttribute('data-ph') || '';
+        });
+        dl.addEventListener('shown.bs.modal', function () { dl.querySelector('textarea').focus(); });
+    }
     document.querySelectorAll('.wo-tag-add').forEach(function (b) {
         b.addEventListener('click', function () {
             var box = document.getElementById('wo_tags'), t = b.getAttribute('data-tag');
@@ -503,72 +566,17 @@ $wsname = ($wo['workshop'] !== '' && isset($workshops[$wo['workshop']])) ? $work
             box.value = have.join(', ');
         });
     });
-    // Status buttons: a reason for Returned / On hold; a confirm for Delivered.
-    document.querySelectorAll('.wo-status-form').forEach(function (f) {
-        f.addEventListener('submit', function (e) {
-            var to = f.getAttribute('data-to');
-            if (to === 'returned' || to === 'on_hold') {
-                var why = window.prompt(to === 'returned' ? 'Why is the car going back without work?' : 'Why is the job on hold? (e.g. waiting for parts, customer approval)');
-                if (why === null) { e.preventDefault(); return; }
-                f.querySelector('[name=note]').value = why;
-            } else if (to === 'delivered') {
-                if (!window.confirm(<?= json_encode(!empty($wo['booking_id']) ? 'Mark as delivered? The booking is marked Completed and the customer gets the usual message.' : 'Mark as delivered?'); ?>)) { e.preventDefault(); }
-            }
-        });
+    // Disable dialog buttons after the first tap so a slow network doesn't double-submit.
+    document.querySelectorAll('.ok-dlg form').forEach(function (f) {
+        f.addEventListener('submit', function (e) { if (e.defaultPrevented) { return; } f.querySelectorAll('button:not([data-bs-dismiss])').forEach(function (b) { b.disabled = true; }); });
     });
-
-    // Catalogue picker for "Add a line".
-    var form = document.getElementById('wo-add');
-    if (!form) { return; }
-    var input = document.getElementById('wo_item_name'), list = document.getElementById('wo_pick'), itemId = document.getElementById('wo_item_id');
-    var rate = document.getElementById('wo_rate'), tax = document.getElementById('wo_tax'), incl = document.getElementById('wo_incl');
-    var url = <?= json_encode(admin_url('job-cards/catalog-search')); ?>, timer = null, items = [], active = -1;
-    function type() { return form.querySelector('[name=type]:checked').value; }
-    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-    function render() {
-        if (!items.length) { list.hidden = true; return; }
-        list.innerHTML = items.map(function (it, i) {
-            var price = it.rate === null ? '<span class="text-muted">price on job</span>' : '&#8377; ' + it.rate.toLocaleString('en-IN');
-            return '<button type="button" data-i="' + i + '" class="' + (i === active ? 'active' : '') + '"><strong>' + esc(it.name) + '</strong> <span class="float-end small">' + price + '</span>' + (it.code ? '<br><span class="small text-muted">' + esc(it.code) + '</span>' : '') + '</button>';
-        }).join('');
-        list.hidden = false;
-    }
-    function choose(i) {
-        var it = items[i]; if (!it) { return; }
-        input.value = it.name; itemId.value = it.id;
-        if (it.rate !== null) { rate.value = it.rate; } else { rate.value = ''; rate.focus(); }
-        if (it.tax_pct !== null) { tax.value = it.tax_pct; }
-        incl.value = String(it.tax_inclusive);
-        items = []; render();
-        if (it.rate !== null) { form.querySelector('[name=qty]').focus(); }
-    }
-    function search() {
-        var q = input.value.trim(); itemId.value = '';
-        if (q.length < 2) { items = []; render(); return; }
-        fetch(url + '?type=' + type() + '&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); }).then(function (d) { items = d.items || []; active = -1; render(); }).catch(function () {});
-    }
-    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(search, 200); });
-    input.addEventListener('keydown', function (e) {
-        if (list.hidden) { return; }
-        if (e.key === 'ArrowDown') { active = Math.min(items.length - 1, active + 1); render(); e.preventDefault(); }
-        else if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); render(); e.preventDefault(); }
-        else if (e.key === 'Enter' && active >= 0) { choose(active); e.preventDefault(); }
-        else if (e.key === 'Escape') { items = []; render(); }
-    });
-    list.addEventListener('mousedown', function (e) { var b = e.target.closest('button'); if (b) { e.preventDefault(); choose(+b.getAttribute('data-i')); } });
-    input.addEventListener('blur', function () { setTimeout(function () { items = []; render(); }, 150); });
-    form.querySelectorAll('[name=type]').forEach(function (r) { r.addEventListener('change', function () { itemId.value = ''; search(); }); });
-})();
-(function () {
-    var csrfName = <?= json_encode($this->security->get_csrf_token_name()); ?>, csrfHash = <?= json_encode($this->security->get_csrf_hash()); ?>;
-    Array.prototype.forEach.call(document.querySelectorAll('.wo-photo-send'), function (a) {
+    document.querySelectorAll('.wo-photo-send').forEach(function (a) {
         a.addEventListener('click', function (e) {
             e.preventDefault();
-            var text = prompt('Send this photo to the customer on WhatsApp. Message with it (they get Approve / Call me buttons):', 'Photo from the workshop');
+            var text = prompt('Send this photo to the customer on WhatsApp. Message with it:', 'Photo from the workshop');
             if (text === null) { return; }
             var f = document.createElement('form'); f.method = 'post'; f.action = a.getAttribute('data-url');
-            [[csrfName, csrfHash], ['text', text]].forEach(function (kv) { var i = document.createElement('input'); i.type = 'hidden'; i.name = kv[0]; i.value = kv[1]; f.appendChild(i); });
+            [[csrfName, csrf()], ['text', text]].forEach(function (kv) { var i = document.createElement('input'); i.type = 'hidden'; i.name = kv[0]; i.value = kv[1]; f.appendChild(i); });
             document.body.appendChild(f); f.submit();
         });
     });
