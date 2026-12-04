@@ -4,7 +4,10 @@
     <div class="col-lg-8">
         <div class="md-card-elevated">
             <h2 class="h4"><?= html_escape($camp['name']); ?></h2>
-            <p class="ymo-muted small"><?= strtoupper($camp['channel']); ?> · <?= html_escape($camp['status']); ?></p>
+            <p class="ymo-muted small"><?= strtoupper($camp['channel']); ?> · <?= html_escape($camp['status']); ?>
+                <?php if (!empty($can_edit) && in_array($camp['status'], array('draft','scheduled'), TRUE)): ?>
+                    · <a href="<?= admin_url('campaigns/'.$camp['id'].'/edit'); ?>"><span class="mi mi-sm mi-leading">edit</span>Edit campaign</a>
+                <?php endif; ?></p>
             <?php if (empty($retry_of) && !empty($audience_label)): ?>
                 <p class="small mb-3"><span class="mi mi-sm mi-leading">groups</span>Audience: <strong><?= html_escape($audience_label); ?></strong><?php if ($audience_now !== NULL): ?> · <?= number_format((int) $audience_now); ?> people right now<?php endif; ?>. Worked out again when it is sent.</p>
             <?php endif; ?>
@@ -28,6 +31,11 @@
                                 <li><code>{{<?= $i + 1; ?>}}</code> = <?= html_escape($p); ?></li>
                             <?php endforeach; ?>
                         </ul>
+                    <?php endif; ?>
+                    <?php if (in_array((string) ($wa_tpl['header_type'] ?? ''), array('image', 'video', 'document'), TRUE)
+                        && empty($wa_cfg['header_media_id']) && empty($wa_cfg['header_link'])): ?>
+                        <div class="ymo-alert ymo-alert-warning small mt-2 mb-0"><span class="mi mi-sm">image</span><span>This template starts with an <?= html_escape($wa_tpl['header_type']); ?>, and none is added yet.
+                            <?php if (!empty($can_edit)): ?><a href="<?= admin_url('campaigns/'.$camp['id'].'/edit'); ?>">Add the <?= html_escape($wa_tpl['header_type']); ?></a><?php endif; ?></span></div>
                     <?php endif; ?>
                     <?php if (!empty($wa_cfg['header_media_id'])): ?>
                         <p class="small mt-1 mb-0 <?= !empty($wa_cfg['header_media_ok']) ? '' : 'text-danger'; ?>">Header image: <?= html_escape($wa_cfg['header_media_name'] ?: 'uploaded image'); ?>, uploaded <?= html_escape(date('j M Y', strtotime($wa_cfg['header_media_at']))); ?><?= !empty($wa_cfg['header_media_ok']) ? '' : ' - expired, upload it again'; ?></p>
