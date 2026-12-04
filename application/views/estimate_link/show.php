@@ -93,6 +93,7 @@ h2 { font-size: 17px; margin: 0 0 6px; }
     </div></div>
     <?php endif; ?>
   </form>
+  <p class="noprint" style="margin-top:16px"><a href="<?= html_escape(current_url().'/estimate.pdf'); ?>" style="color:var(--g);font-weight:700">Download PDF</a></p>
   <p class="mut noprint" style="margin-top:16px">Questions? Call <a href="tel:<?= $call; ?>" style="color:var(--g)">075587 83868</a> or <a href="https://wa.me/917744065904" style="color:var(--g)">WhatsApp us</a>.</p>
 </div>
 <script>

@@ -131,4 +131,11 @@ $config['crm_whatsapp_templates'] = array(
         'params' => array('ref', 'msg'),
         'header' => 'document',
     ),
+    // Work order (job card) PDF from the work order screen.
+    'work_order_sent' => array(
+        'name'   => getenv('YMO_WA_TPL_WORK_ORDER_SENT') ?: 'work_order_sent',
+        'lang'   => getenv('YMO_WA_TPL_LANG') ?: 'en',
+        'params' => array('ref', 'msg'),
+        'header' => 'document',
+    ),
 );

@@ -94,6 +94,10 @@ if (ymo_is_admin_host_request()) {
     $route['work-orders/(:num)'] = 'admin/work_orders/view/$1';
     // Work order (OkMechanic layout) + estimates
     foreach (array('', 'admin/') as $p) {
+        $route[$p.'job-cards/(:num)/pdf'] = 'admin/work_orders/pdf/$1';
+        $route[$p.'job-cards/(:num)/send-pdf'] = 'admin/work_orders/send_pdf/$1';
+        $route[$p.'estimates/(:num)/pdf'] = 'admin/estimates/pdf/$1';
+        $route[$p.'estimates/(:num)/send'] = 'admin/estimates/send/$1';
         $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
         $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
@@ -495,6 +499,7 @@ if (ymo_is_admin_host_request()) {
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
     $route['estimate/([A-Za-z0-9]{24})'] = 'estimate_link/show/$1';
     $route['estimate/([A-Za-z0-9]{24})/respond'] = 'estimate_link/respond/$1';
+    $route['estimate/([A-Za-z0-9]{24})/estimate.pdf'] = 'estimate_link/pdf/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
     $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
     $route['review/([a-z]+)']        = 'marketing/review_link/go/$1';
@@ -539,6 +544,7 @@ if (ymo_is_admin_host_request()) {
     $route['pay/([A-Za-z0-9]{24})'] = 'pay/show/$1';
     $route['estimate/([A-Za-z0-9]{24})'] = 'estimate_link/show/$1';
     $route['estimate/([A-Za-z0-9]{24})/respond'] = 'estimate_link/respond/$1';
+    $route['estimate/([A-Za-z0-9]{24})/estimate.pdf'] = 'estimate_link/pdf/$1';
     $route['pay/([A-Za-z0-9]{24})/invoice.pdf'] = 'pay/pdf/$1';
     $route['check/([A-Za-z0-9]{24})'] = 'check/show/$1';
 
@@ -658,6 +664,10 @@ if (ymo_is_admin_host_request()) {
     $route['admin/work-orders/(:num)'] = 'admin/work_orders/view/$1';
     // Work order (OkMechanic layout) + estimates
     foreach (array('admin/') as $p) {
+        $route[$p.'job-cards/(:num)/pdf'] = 'admin/work_orders/pdf/$1';
+        $route[$p.'job-cards/(:num)/send-pdf'] = 'admin/work_orders/send_pdf/$1';
+        $route[$p.'estimates/(:num)/pdf'] = 'admin/estimates/pdf/$1';
+        $route[$p.'estimates/(:num)/send'] = 'admin/estimates/send/$1';
         $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
         $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';

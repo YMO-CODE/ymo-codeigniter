@@ -99,6 +99,9 @@ class Crm_estimate_model extends CI_Model
                 return $this->ready = FALSE;
             }
         }
+        if (!$this->db->field_exists('wa_message_id', self::T)) {
+            $this->db->query('ALTER TABLE `'.self::T.'` ADD COLUMN `wa_message_id` VARCHAR(128) NULL AFTER `sent_at`, ADD KEY `idx_est_wamid` (`wa_message_id`)');
+        }
         return $this->ready = TRUE;
     }
 
@@ -135,6 +138,51 @@ class Crm_estimate_model extends CI_Model
         }
         $this->_base_select();
         return $this->db->where('e.token', (string) $token)->get()->row_array();
+    }
+
+    /**
+     * The estimate a WhatsApp Approve / Call me tap belongs to: by the replied-to message id,
+     * else (when $by_phone) the latest one sent to that number in the last 3 days that is still open.
+     */
+    public function for_reply($phone_e164, $context_message_id, $by_phone)
+    {
+        if (!$this->ensure_schema()) {
+            return NULL;
+        }
+        if ($context_message_id !== '') {
+            $this->_base_select();
+            $e = $this->db->where('e.wa_message_id', $context_message_id)->get()->row_array();
+            if ($e || !$by_phone) {
+                return $e ?: NULL;
+            }
+        } elseif (!$by_phone) {
+            return NULL;
+        }
+        $last10 = substr(preg_replace('/\D/', '', (string) $phone_e164), -10);
+        if (strlen($last10) !== 10) {
+            return NULL;
+        }
+        $this->_base_select();
+        return $this->db->like('u.mobile', $last10, 'before')->where('e.status', 'sent')->where('e.wa_message_id IS NOT NULL', NULL, FALSE)
+            ->where('e.sent_at >', date('Y-m-d H:i:s', time() - 3 * 86400))->order_by('e.id', 'DESC')->limit(1)->get()->row_array() ?: NULL;
+    }
+
+    /** Open estimates (not converted / refused) by the customer's 10-digit mobile, for the inbox tag. */
+    public function open_by_mobile(array $mobiles10)
+    {
+        $out = array();
+        if (!$mobiles10 || !$this->ensure_schema()) {
+            return $out;
+        }
+        $m10 = "RIGHT(REPLACE(REPLACE(REPLACE(u.mobile, ' ', ''), '-', ''), '+', ''), 10)";
+        $rows = $this->db->select("e.id, e.es_number, e.status, $m10 AS m10", FALSE)->from(self::T.' e')->join('users u', 'u.id = e.user_id')
+            ->where('e.deleted_at IS NULL', NULL, FALSE)->where_in('e.status', array('draft', 'sent', 'approved'))
+            ->where('e.created_at >', date('Y-m-d H:i:s', time() - 30 * 86400))
+            ->where($m10.' IN ('.implode(',', array_map(array($this->db, 'escape'), array_values(array_unique(array_map('strval', $mobiles10))))).')', NULL, FALSE)->order_by('e.id', 'DESC')->get()->result_array();
+        foreach ($rows as $r) {
+            $out[$r['m10']][] = $r;
+        }
+        return $out;
     }
 
     /** Estimates of a work order, newest first. */

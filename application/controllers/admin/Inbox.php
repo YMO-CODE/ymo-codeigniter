@@ -32,9 +32,26 @@ class Inbox extends Crm_Controller
             $show = 'all';
         }
 
-        $list = $this->crm_wa_message_model->conversations($show === 'unread', $q, $per, ($page - 1) * $per, $src);
+        // "In service": only customers whose car is in the workshop now (open work order).
+        $this->load->model(array('crm_work_order_model', 'crm_estimate_model'));
+        $svc = $this->input->get('svc') ? 1 : 0;
+        $svc_all = $this->crm_work_order_model->in_service_by_mobile();
+        $svc_phones = array();
+        foreach (array_keys($svc_all) as $m10) {
+            if (strlen((string) $m10) === 10) { $svc_phones[] = '91'.$m10; }
+        }
+        if ($svc && $show === 'unread' && $this->input->get('show') === NULL) {
+            $show = 'all';
+        }
+
+        $list = $this->crm_wa_message_model->conversations($show === 'unread', $q, $per, ($page - 1) * $per, $src, $svc ? $svc_phones : NULL);
         $sources = $this->crm_wa_message_model->latest_sources(array_column($list['rows'], 'phone'));
+        $m10s = array_map(function ($p) { return substr(preg_replace('/\D+/', '', $p), -10); }, array_column($list['rows'], 'phone'));
+        $ests = $this->crm_estimate_model->open_by_mobile($m10s);
         foreach ($list['rows'] as &$r) {
+            $k = substr(preg_replace('/\D+/', '', $r['phone']), -10);
+            $r['service'] = $svc_all[$k] ?? array();
+            $r['estimates'] = $ests[$k] ?? array();
             $r['who'] = $this->_who($r['phone']);
             $r['source'] = isset($sources[$r['phone']]) ? $sources[$r['phone']] : NULL;
             if (!empty($r['last'])) {
@@ -48,6 +65,8 @@ class Inbox extends Crm_Controller
             'show'    => $show,
             'q'       => $q,
             'src'     => $src,
+            'svc'     => $svc,
+            'svc_count' => count($svc_phones),
             'src_counts' => $this->crm_wa_message_model->source_counts(),
             'page'    => $page,
             'pages'   => max(1, (int) ceil($list['total'] / $per)),
@@ -66,6 +85,10 @@ class Inbox extends Crm_Controller
             }
             unset($m);
             $data['who']       = $this->_who($phone);
+            $k = substr(preg_replace('/\D+/', '', $phone), -10);
+            $data['who_service'] = $svc_all[$k] ?? array();
+            $e = $this->crm_estimate_model->open_by_mobile(array($k));
+            $data['who_estimates'] = $e[$k] ?? array();
             $data['sources']   = $this->crm_wa_message_model->sources_for($phone, 10);
             $data['in_window'] = $this->crm_wa_message_model->in_service_window($phone);
             $data['unread']    = $this->crm_wa_message_model->unread_count();

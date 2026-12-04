@@ -39,6 +39,22 @@ class Estimate_link extends CI_Controller
         ));
     }
 
+    public function pdf($token = '')
+    {
+        $est = $this->crm_estimate_model->find_by_token($token);
+        if (!$est) {
+            show_404();
+        }
+        $this->load->library('job_documents');
+        $bytes = $this->job_documents->estimate_pdf($est);
+        if ($bytes === NULL) {
+            show_error('The estimate PDF is not available right now.', 503);
+        }
+        $this->output->set_header('Content-Type: application/pdf')
+            ->set_header('Content-Disposition: inline; filename="'.$est['es_number'].'.pdf"')
+            ->set_header('X-Robots-Tag: noindex, nofollow')->set_header('Cache-Control: private, no-store')->set_output($bytes);
+    }
+
     /** POST action=approve|refuse, lines[]=ticked line ids. */
     public function respond($token = '')
     {

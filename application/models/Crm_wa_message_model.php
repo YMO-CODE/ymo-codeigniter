@@ -266,21 +266,24 @@ CREATE TABLE IF NOT EXISTS crm_wa_sources (
      *
      * @return array{rows: array, total: int}
      */
-    public function conversations($only_unread = FALSE, $q = '', $limit = 30, $offset = 0, $source = '')
+    public function conversations($only_unread = FALSE, $q = '', $limit = 30, $offset = 0, $source = '', $phones = NULL)
     {
-        if (!$this->table_ready()) {
+        if (!$this->table_ready() || (is_array($phones) && !$phones)) {
             return array('rows' => array(), 'total' => 0);
         }
         $unread_sql = $this->inbox_ready() ? "SUM(m.direction = 'in' AND m.read_at IS NULL)" : '0';
         $kinds = array('ads' => array('meta_ad', 'meta_post'), 'website' => array('website'), 'direct' => array('direct'));
         $source = isset($kinds[$source]) && $this->sources_ready() ? $source : '';
-        $build = function () use ($unread_sql, $only_unread, $q, $source, $kinds) {
+        $build = function () use ($unread_sql, $only_unread, $q, $source, $kinds, $phones) {
             $this->db->select("m.phone, MAX(m.id) AS last_id, MAX(m.created_at) AS last_at, $unread_sql AS unread, MAX(CASE WHEN m.direction = 'in' THEN m.created_at END) AS last_in", FALSE)
                 ->from(self::TABLE.' m')
                 ->group_by('m.phone')
                 ->having('last_in IS NOT NULL', NULL, FALSE);
             if ($only_unread) {
                 $this->db->having('unread > 0', NULL, FALSE);
+            }
+            if (is_array($phones)) {
+                $this->db->where_in('m.phone', $phones);
             }
             $digits = preg_replace('/\D+/', '', (string) $q);
             if ($digits !== '') {

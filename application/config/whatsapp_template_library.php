@@ -70,6 +70,16 @@ $config['wa_template_library'] = array(
         ),
     ),
     array(
+        'name'     => 'work_order_sent',
+        'category' => 'UTILITY',
+        'event'    => 'work_order_sent',
+        'header'   => array('type' => 'document'),
+        'body'     => "Your car is checked in. Work order {{1}} is attached with the services and parts we will work on.\n\n{{2}}\n\nReply here if you have any question.",
+        'examples' => array('RO2247 (MH12AB1234)', 'Expected delivery: 05 Dec, 06:00 PM.'),
+        'footer'   => 'Your Mechanic Online',
+        'buttons'  => array(),
+    ),
+    array(
         'name'     => 'invoice_sent',
         'category' => 'UTILITY',
         'event'    => 'invoice_sent',

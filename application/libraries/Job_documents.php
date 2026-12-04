@@ -1,0 +1,198 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+/**
+ * PDFs of estimates (ES) and work orders (RO), and sending them to the customer from the
+ * business WhatsApp number (Cloud API), not from the advisor's own WhatsApp.
+ *
+ *  - Estimate: template estimate_sent (PDF + Approve / Call me), with the estimate link in the text.
+ *    Approve / Call me taps come back through the webhook (Work_order_customer::handle_reply).
+ *  - Work order: template work_order_sent (PDF). Until Meta approves that template the PDF still
+ *    goes out as a normal document when the customer has messaged us in the last 24 hours.
+ * Invoices keep their own sender (Job_invoice_service::send_whatsapp).
+ */
+class Job_documents
+{
+    protected $CI;
+    protected $last_error = '';
+
+    public function __construct()
+    {
+        $this->CI =& get_instance();
+        $this->CI->load->model(array('crm_work_order_model', 'crm_estimate_model'));
+        $this->CI->load->helper(array('crm', 'review'));
+    }
+
+    public function last_error()
+    {
+        return $this->last_error;
+    }
+
+    // ---- PDFs ----------------------------------------------------------------
+
+    public function estimate_pdf(array $est)
+    {
+        return $this->_render('pdf/estimate', array(
+            'est'   => $est,
+            'lines' => array_values(array_filter($this->CI->crm_estimate_model->lines($est['id']), function ($l) { return (int) $l['selected'] === 1; })),
+            'link'  => self::estimate_link($est),
+        ) + $this->_biz($est['workshop']));
+    }
+
+    public function work_order_pdf(array $wo)
+    {
+        return $this->_render('pdf/work_order', array(
+            'wo'    => $wo,
+            'lines' => $this->CI->crm_work_order_model->lines($wo['id']),
+            'techs' => $this->CI->crm_work_order_model->technicians($wo['id']),
+        ) + $this->_biz($wo['workshop']));
+    }
+
+    public static function estimate_link(array $est)
+    {
+        return function_exists('ymo_marketing_url') ? ymo_marketing_url('estimate/'.$est['token']) : base_url('estimate/'.$est['token']);
+    }
+
+    // ---- WhatsApp --------------------------------------------------------------
+
+    /** @return array [ok, message] */
+    public function send_estimate(array $est, $admin_id)
+    {
+        if (!$this->CI->crm_estimate_model->lines($est['id'])) {
+            return array(FALSE, 'Add services or spare parts first.');
+        }
+        list($phone, $err) = $this->_phone($est['customer_mobile']);
+        if ($err !== '') {
+            return array(FALSE, $err);
+        }
+        $pdf = $this->estimate_pdf($est);
+        if ($pdf === NULL) {
+            return array(FALSE, 'Could not make the PDF: '.$this->last_error);
+        }
+        $this->CI->load->library('work_order_customer');
+        $ref = $est['es_number'].($est['vehicle_number'] ? ' ('.$est['vehicle_number'].')' : '');
+        $msg = 'Total '.Work_order_customer::rupees($est['grand_total']).'. See the items and approve online: '.self::estimate_link($est);
+        list($ok, $mid, $via) = $this->_send_doc($phone, 'estimate_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $est['es_number'].'.pdf',
+            'Estimate '.$ref.'. '.$msg, (int) $admin_id, 'admin.estimate_send');
+        if (!$ok) {
+            return array(FALSE, 'WhatsApp did not accept it: '.$this->last_error);
+        }
+        $upd = array('wa_message_id' => $mid, 'sent_at' => date('Y-m-d H:i:s'));
+        if ($est['status'] === 'draft') {
+            $upd['status'] = 'sent';
+        }
+        $this->CI->crm_estimate_model->update($est['id'], $upd);
+        if ($est['work_order_id']) {
+            $this->CI->crm_work_order_model->log($est['work_order_id'], (int) $admin_id, 'wa', 'Estimate '.$est['es_number'].' sent on WhatsApp ('.Work_order_customer::rupees($est['grand_total']).')');
+        }
+        return array(TRUE, 'Estimate '.$est['es_number'].' sent from the YMO WhatsApp number'.($via === 'template' ? ' with Approve / Call me buttons.' : ' (as a document; the customer replied in the last 24 hours).'));
+    }
+
+    /** @return array [ok, message] */
+    public function send_work_order(array $wo, $admin_id)
+    {
+        list($phone, $err) = $this->_phone($wo['customer_mobile']);
+        if ($err !== '') {
+            return array(FALSE, $err);
+        }
+        $pdf = $this->work_order_pdf($wo);
+        if ($pdf === NULL) {
+            return array(FALSE, 'Could not make the PDF: '.$this->last_error);
+        }
+        $ref = $wo['ro_number'].($wo['vehicle_number'] ? ' ('.$wo['vehicle_number'].')' : '');
+        $msg = $wo['expected_delivery_at'] ? 'Expected delivery: '.date('d M, h:i A', strtotime($wo['expected_delivery_at'])).'.' : 'We will keep you posted here.';
+        list($ok, , $via) = $this->_send_doc($phone, 'work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
+            'Work order '.$ref.'. '.$msg, (int) $admin_id, 'admin.work_order_send');
+        if (!$ok) {
+            return array(FALSE, 'Not sent: '.$this->last_error);
+        }
+        $this->CI->crm_work_order_model->log($wo['id'], (int) $admin_id, 'wa', 'Work order PDF sent on WhatsApp');
+        return array(TRUE, 'Work order '.$wo['ro_number'].' sent from the YMO WhatsApp number.');
+    }
+
+    // ---- internals -------------------------------------------------------------
+
+    /**
+     * Template with a document header; if that fails (template not approved yet), a plain document
+     * message, which WhatsApp accepts only inside the 24-hour window.
+     * @return array [ok, message id, 'template'|'document']
+     */
+    protected function _send_doc($phone, $event, array $vars, $pdf, $file_name, $caption, $admin_id, $context)
+    {
+        $this->CI->load->library(array('customer_notifier', 'crm_messaging', 'booking_status_service'));
+        $tmp = tempnam(sys_get_temp_dir(), 'doc');
+        file_put_contents($tmp, $pdf);
+        $n = $this->CI->customer_notifier;
+        $ok = $n->notify($phone, $event, $vars, array('document' => $tmp, 'document_name' => $file_name, 'admin_id' => $admin_id,
+            'force_whatsapp' => TRUE, 'sms_fallback' => FALSE, 'context' => $context));
+        if ($ok) {
+            @unlink($tmp);
+            return array(TRUE, $n->last_message_id(), 'template');
+        }
+        $tpl_error = (string) $n->last_error();
+        $m = $this->CI->crm_messaging;
+        $media = $m->upload_whatsapp_media($tmp, 'application/pdf');
+        @unlink($tmp);
+        $res = $media ? $m->send_whatsapp_media($phone, 'document', $media, mb_substr($caption, 0, 1000), $file_name) : array('ok' => FALSE);
+        $this->CI->load->model('crm_wa_message_model');
+        $this->CI->crm_wa_message_model->log(array(
+            'wa_message_id' => $res['message_id'] ?? NULL, 'phone' => $phone, 'direction' => 'out', 'kind' => 'document',
+            'body' => mb_substr($caption, 0, 1000), 'status' => !empty($res['ok']) ? 'sent' : 'failed',
+            'error' => !empty($res['ok']) ? NULL : $m->last_error(),
+        ));
+        if (!empty($res['ok'])) {
+            return array(TRUE, $res['message_id'] ?? NULL, 'document');
+        }
+        $this->last_error = $this->CI->booking_status_service->friendly_send_error($tpl_error !== '' ? $tpl_error : (string) $m->last_error());
+        if ($tpl_error === '' || stripos($tpl_error, 'not enabled') !== FALSE) {
+            $this->last_error = 'the "'.$event.'" WhatsApp template is not approved yet and the customer has not messaged us in the last 24 hours. Create it on the WhatsApp templates page, or download the PDF and share it.';
+        }
+        return array(FALSE, NULL, '');
+    }
+
+    protected function _phone($mobile)
+    {
+        $phone = crm_whatsapp_e164($mobile);
+        if (strlen($phone) < 12) {
+            return array('', 'The customer has no valid mobile number.');
+        }
+        $this->CI->load->library('crm_messaging');
+        if (!$this->CI->crm_messaging->can_send_whatsapp()) {
+            return array('', 'WhatsApp is not set up in the CRM.');
+        }
+        return array($phone, '');
+    }
+
+    protected function _biz($workshop)
+    {
+        $f = APPPATH.'config/marketing_business.php';
+        $biz = is_file($f) ? (require $f) : array();
+        $ws = ymo_review_workshops();
+        return array('biz' => is_array($biz) ? $biz : array(), 'workshop' => $workshop !== '' && isset($ws[$workshop]) ? $ws[$workshop]['label'] : '');
+    }
+
+    protected function _render($view, array $data)
+    {
+        foreach (array(dirname(FCPATH).'/vendor/autoload.php', FCPATH.'vendor/autoload.php', FCPATH.'../vendor/autoload.php') as $a) {
+            if (is_file($a)) {
+                require_once $a;
+                break;
+            }
+        }
+        if (!class_exists('Dompdf\\Dompdf')) {
+            $this->last_error = 'dompdf is not installed (composer install).';
+            return NULL;
+        }
+        try {
+            $d = new \Dompdf\Dompdf(array('isRemoteEnabled' => FALSE, 'isHtml5ParserEnabled' => TRUE));
+            $d->loadHtml($this->CI->load->view($view, $data, TRUE));
+            $d->setPaper('A4', 'portrait');
+            $d->render();
+            return $d->output();
+        } catch (Exception $e) {
+            $this->last_error = $e->getMessage();
+            log_message('error', '[job_documents] '.$e->getMessage());
+            return NULL;
+        }
+    }
+}

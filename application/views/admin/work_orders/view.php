@@ -60,6 +60,9 @@ $tlico = function ($e) use ($S) {
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgTimeline"><span class="mi mi-sm mi-leading">timeline</span>Status timeline</button></li>
                 <?php if ($can): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgJob"><span class="mi mi-sm mi-leading">tune</span>Job details</button></li><?php endif; ?>
+                <?php if ($can): ?><li><?= form_open($base.'/send-pdf', array('onsubmit' => "return confirm('Send the work order PDF to ".html_escape($wo['customer_mobile'])." from the YMO WhatsApp number?');")); ?><button class="dropdown-item"><span class="mi mi-sm mi-leading text-success">send</span>Send on WhatsApp (YMO number)</button><?= form_close(); ?></li><?php endif; ?>
+                <li><a class="dropdown-item" href="#" data-share-pdf="<?= $base.'/pdf'; ?>" data-name="<?= html_escape($wo['ro_number']); ?>.pdf"><span class="mi mi-sm mi-leading">ios_share</span>Share PDF</a></li>
+                <li><a class="dropdown-item" href="<?= $base.'/pdf?dl=1'; ?>"><span class="mi mi-sm mi-leading">download</span>Download PDF</a></li>
                 <li><a class="dropdown-item" href="<?= $base.'/print'; ?>" target="_blank"><span class="mi mi-sm mi-leading">print</span>Print work order</a></li>
                 <?php if ($can && in_array('returned', $moves, TRUE)): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi mi-sm mi-leading">undo</span>Returned (car left without work)</button></li><?php endif; ?>
                 <?php if ($can && $st === 'draft'): ?><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Remove this draft work order?');")); ?><button class="dropdown-item text-danger"><span class="mi mi-sm mi-leading">delete</span>Remove draft</button><?= form_close(); ?></li><?php endif; ?>
@@ -87,8 +90,9 @@ $tlico = function ($e) use ($S) {
         <div class="dropdown">
             <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="Invoice options"><span class="mi">more_vert</span></button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="<?= admin_url('invoices/'.(int) $invoice['id'].'/pdf'); ?>" target="_blank">Invoice PDF</a></li>
-                <?php if ($can): ?><li><?= form_open(admin_url('invoices/'.(int) $invoice['id'].'/send'), array('onsubmit' => "return confirm('Send the invoice to the customer on WhatsApp?');")); ?><input type="hidden" name="kind" value="invoice"><input type="hidden" name="back" value="job"><button class="dropdown-item">Send on WhatsApp</button><?= form_close(); ?></li><?php endif; ?>
+                <?php if ($can): ?><li><?= form_open(admin_url('invoices/'.(int) $invoice['id'].'/send'), array('onsubmit' => "return confirm('Send the invoice to the customer from the YMO WhatsApp number?');")); ?><input type="hidden" name="kind" value="invoice"><input type="hidden" name="back" value="job"><button class="dropdown-item"><span class="mi mi-sm mi-leading text-success">send</span>Send on WhatsApp (YMO number)</button><?= form_close(); ?></li><?php endif; ?>
+                <li><a class="dropdown-item" href="#" data-share-pdf="<?= admin_url('invoices/'.(int) $invoice['id'].'/pdf'); ?>" data-name="<?= html_escape($invoice['invoice_number']); ?>.pdf"><span class="mi mi-sm mi-leading">ios_share</span>Share PDF</a></li>
+                <li><a class="dropdown-item" href="<?= admin_url('invoices/'.(int) $invoice['id'].'/pdf'); ?>" target="_blank"><span class="mi mi-sm mi-leading">picture_as_pdf</span>Invoice PDF</a></li>
             </ul>
         </div>
     </div>
@@ -500,6 +504,8 @@ $ro = html_escape($wo['ro_number']);
 
 <?php $this->load->view('admin/work_orders/_item_picker', array('base' => $base, 'noun' => 'Work order', 'tech_list' => $tech_list, 'ask' => TRUE)); ?>
 <?php endif; ?>
+
+<?php $this->load->view('admin/work_orders/_share_pdf'); ?>
 
 <!-- Status timeline -->
 <div class="modal fade" id="dlgTimeline" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">

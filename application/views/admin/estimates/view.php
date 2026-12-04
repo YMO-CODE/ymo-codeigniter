@@ -26,7 +26,7 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
     <a class="okw-icon" href="<?= $est['work_order_id'] ? admin_url('job-cards/'.(int) $est['work_order_id']) : admin_url('estimates'); ?>" aria-label="Back"><span class="mi">arrow_back</span></a>
     <h2><?= html_escape($est['es_number']); ?></h2>
     <div class="okw-act">
-        <a class="okw-icon" href="<?= html_escape($link); ?>" target="_blank" rel="noopener" title="Open / print the customer's copy"><span class="mi">print</span></a>
+        <a class="okw-icon" href="<?= $base.'/pdf'; ?>" target="_blank" title="Estimate PDF"><span class="mi">print</span></a>
         <?php if ($edit && in_array($st, array('approved', 'converted'), TRUE)): ?>
         <button class="okw-icon" type="button" data-bs-toggle="modal" data-bs-target="#esCopy" title="Copy to work order"><span class="mi">content_copy</span></button>
         <?php endif; ?>
@@ -90,8 +90,16 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
     <span class="mi">calculate</span>
     <div class="flex-grow-1"><div class="ok-lk-t">Estimate link</div><div class="ok-lk-s">Share it with the customer to get approval.</div></div>
     <button class="okw-icon" type="button" id="esCopyLink" title="Copy link"><span class="mi">content_copy</span></button>
-    <a class="okw-icon" id="esShare" href="<?= $mobile !== '' ? 'https://wa.me/91'.$mobile.'?text='.rawurlencode($wa_text) : 'https://wa.me/?text='.rawurlencode($wa_text); ?>" target="_blank" rel="noopener" title="Share on WhatsApp"><span class="mi">share</span></a>
+    <div class="dropdown">
+        <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="Share" title="Share"><span class="mi">share</span></button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <?php if ($edit): ?><li><?= form_open($base.'/send', array('onsubmit' => "return confirm('Send ".html_escape($est['es_number'])." to ".html_escape($est['customer_mobile'])." from the YMO WhatsApp number? They get the PDF with Approve / Call me buttons.');")); ?><button class="dropdown-item"><span class="mi mi-sm mi-leading text-success">send</span>Send on WhatsApp (YMO number)</button><?= form_close(); ?></li><?php endif; ?>
+            <li><a class="dropdown-item" href="#" data-share-pdf="<?= $base.'/pdf'; ?>" data-name="<?= html_escape($est['es_number']); ?>.pdf"><span class="mi mi-sm mi-leading">ios_share</span>Share PDF</a></li>
+            <li><a class="dropdown-item" href="<?= $base.'/pdf?dl=1'; ?>"><span class="mi mi-sm mi-leading">download</span>Download PDF</a></li>
+        </ul>
+    </div>
 </div>
+<?php if (!empty($est['wa_message_id']) && $est['sent_at']): ?><div class="small ymo-muted mb-3" style="margin-top:-.4rem">Sent on WhatsApp <?= html_escape(date('d M, h:i A', strtotime($est['sent_at']))); ?>. Approve / Call me taps update this estimate.</div><?php endif; ?>
 
 <?php foreach (array('service' => array('Services', 'Action • Deed • Effort'), 'part' => array('Spare parts', 'Spare parts • Electrical • Lubricants')) as $type => $hd):
     $sub = 0.0; foreach ($by_type[$type] as $l) { if ((int) $l['selected']) { $sub += (float) $l['amount']; } } ?>
@@ -205,7 +213,6 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
     function markSent() { if (canEdit && status === 'draft') { status = 'sent'; post(statusUrl, { to: 'sent' }); } }
     var c = document.getElementById('esCopyLink');
     if (c) { c.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { c.querySelector('.mi').textContent = 'check'; }).catch(function () { window.prompt('Copy the link', link); }); markSent(); }); }
-    var s = document.getElementById('esShare');
-    if (s) { s.addEventListener('click', markSent); }
 })();
 </script>
+<?php $this->load->view('admin/work_orders/_share_pdf'); ?>

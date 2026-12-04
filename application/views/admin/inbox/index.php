@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $open = $phone !== '';
-$qs = function (array $changes) use ($show, $q, $src) {
-    $p = array_filter(array_merge(array('show' => $show, 'q' => $q, 'src' => $src), $changes), function ($v) { return $v !== NULL && $v !== ''; });
+$qs = function (array $changes) use ($show, $q, $src, $svc) {
+    $p = array_filter(array_merge(array('show' => $show, 'q' => $q, 'src' => $src, 'svc' => $svc ?: NULL), $changes), function ($v) { return $v !== NULL && $v !== ''; });
     return $p ? '?'.http_build_query($p) : '';
 };
 $label = function ($m) {
@@ -35,6 +35,20 @@ $src_chip = function ($s) {
     $title = trim(($s['headline'] ?? '').(!empty($s['ad_id']) ? ' · ad '.$s['ad_id'] : ''), ' ·');
     return '<span class="ymo-src ymo-src-'.$cls.'"'.($title !== '' ? ' title="'.html_escape($title).'"' : '').'>'.html_escape($lbl).'</span>';
 };
+// Car in the workshop (open work order) and open estimates for this number.
+$WS = Crm_work_order_model::STATUSES;
+$svc_chips = function ($wos, $ests, $links) use ($WS) {
+    $h = '';
+    foreach (array_slice($wos, 0, 2) as $w) {
+        $t = '<span class="mi" style="font-size:.95rem;vertical-align:-2px">car_repair</span> '.html_escape($w['ro_number']).' · '.html_escape($WS[$w['status']] ?? $w['status']).($w['vehicle_number'] ? ' · '.html_escape($w['vehicle_number']) : '');
+        $h .= $links ? '<a class="ymo-svc" href="'.admin_url('job-cards/'.(int) $w['id']).'">'.$t.'</a>' : '<span class="ymo-svc">'.$t.'</span>';
+    }
+    foreach (array_slice($ests, 0, 1) as $e) {
+        $t = '<span class="mi" style="font-size:.95rem;vertical-align:-2px">calculate</span> '.html_escape($e['es_number']).' · '.html_escape(Crm_estimate_model::STATUSES[$e['status']] ?? $e['status']);
+        $h .= $links ? '<a class="ymo-svc ymo-svc-est" href="'.admin_url('estimates/'.(int) $e['id']).'">'.$t.'</a>' : '<span class="ymo-svc ymo-svc-est">'.$t.'</span>';
+    }
+    return $h;
+};
 $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_all', 'read' => 'done_all', 'failed' => 'error');
 ?>
 <?php if (!$ready): ?>
@@ -54,9 +68,11 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                     <a class="btn <?= $src === $k ? 'btn-primary' : 'btn-outline-secondary'; ?>" href="<?= admin_url('inbox'.$qs(array('src' => $k, 'page' => NULL))); ?>"><?= $lbl; ?><?= $n ? ' ('.$n.')' : ''; ?></a>
                 <?php endforeach; ?>
             </div>
+            <a class="btn btn-sm <?= $svc ? 'btn-warning' : 'btn-outline-secondary'; ?>" href="<?= admin_url('inbox'.$qs(array('svc' => $svc ? NULL : 1, 'page' => NULL))); ?>" title="Customers whose car is in the workshop now"><span class="mi mi-sm mi-leading">car_repair</span>In service<?= $svc_count ? ' ('.(int) $svc_count.')' : ''; ?></a>
             <form method="get" action="<?= admin_url('inbox'); ?>" class="flex-grow-1">
                 <input type="hidden" name="show" value="<?= html_escape($show); ?>">
                 <?php if ($src !== ''): ?><input type="hidden" name="src" value="<?= html_escape($src); ?>"><?php endif; ?>
+                <?php if ($svc): ?><input type="hidden" name="svc" value="1"><?php endif; ?>
                 <input class="form-control form-control-sm" type="search" name="q" placeholder="Search number" value="<?= html_escape($q); ?>">
             </form>
             <?php if ($unread): ?>
@@ -66,7 +82,7 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
             <?php endif; ?>
         </div>
         <?php if (!$rows): ?>
-            <p class="ymo-muted small p-3 mb-0"><?= $src !== '' ? 'No conversations from this source'.($show === 'unread' ? ' with unread messages' : '').'.' : ($show === 'unread' ? 'No unread messages. You are all caught up.' : 'No WhatsApp conversations yet.'); ?></p>
+            <p class="ymo-muted small p-3 mb-0"><?= $svc ? 'No WhatsApp chats with customers whose car is in the workshop'.($show === 'unread' ? ' and unread messages' : '').'.' : ''; ?><?= $svc ? '' : ($src !== '' ? 'No conversations from this source'.($show === 'unread' ? ' with unread messages' : '').'.' : ($show === 'unread' ? 'No unread messages. You are all caught up.' : 'No WhatsApp conversations yet.')); ?></p>
         <?php endif; ?>
         <?php foreach ($rows as $r):
             $rw = $r['who'];
@@ -82,6 +98,7 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                     <span class="small text-truncate <?= $r['unread'] ? '' : 'ymo-muted'; ?>"><?= $m && $m['direction'] === 'out' ? 'You: ' : ''; ?><?= $m ? html_escape(mb_strimwidth($label($m), 0, 80, '…')) : ''; ?></span>
                     <?php if ($r['unread']): ?><span class="badge rounded-pill bg-success"><?= (int) $r['unread']; ?></span><?php endif; ?>
                 </div>
+                <?php if ($r['service'] || $r['estimates']): ?><div class="mt-1"><?= $svc_chips($r['service'], $r['estimates'], FALSE); ?></div><?php endif; ?>
                 <div class="small ymo-muted">
                     <?php if ($rw['booking']): ?>Booking <?= html_escape($rw['booking']['reference']); ?> · <?= html_escape(str_replace('_', ' ', $rw['booking']['status'])); ?>
                     <?php elseif ($rw['lead']): ?>Lead · <?= html_escape(crm_lead_stage_label($rw['lead']['stage'])); ?><?= $rw['lead']['assignee_name'] ? ' · '.html_escape($rw['lead']['assignee_name']) : ''; ?>
@@ -112,6 +129,7 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                     <div>
                         <strong><?= html_escape($who['name'] !== '' ? $who['name'] : '+'.$phone); ?></strong>
                         <div class="small ymo-muted">+<?= html_escape($phone); ?></div>
+                        <?php if (!empty($who_service) || !empty($who_estimates)): ?><div class="mt-1"><?= $svc_chips($who_service ?? array(), $who_estimates ?? array(), TRUE); ?></div><?php endif; ?>
                         <?php $first_src = $sources ? $sources[0] : NULL;
                         if ($first_src && $first_src['kind'] !== 'direct'): ?>
                             <div class="small mt-1">

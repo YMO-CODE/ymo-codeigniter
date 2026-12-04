@@ -237,9 +237,17 @@ class Work_order_customer
             return FALSE;
         }
         $ctx = (string) ($raw['context']['id'] ?? '');
-        $est = $this->CI->crm_work_order_model->estimate_for_reply(crm_whatsapp_e164($msg['from'] ?? ''), $ctx);
+        $from = crm_whatsapp_e164($msg['from'] ?? '');
+        // Estimates (ES) sent from the estimate screen.
+        $this->CI->load->model('crm_estimate_model');
+        $es = $this->CI->crm_estimate_model->for_reply($from, $ctx, FALSE);
+        if ($es) {
+            return $this->_es_reply($es, $action, $from);
+        }
+        $est = $this->CI->crm_work_order_model->estimate_for_reply($from, $ctx);
         if (!$est) {
-            return FALSE;
+            $es = $ctx === '' ? $this->CI->crm_estimate_model->for_reply($from, '', TRUE) : NULL;
+            return $es ? $this->_es_reply($es, $action, $from) : FALSE;
         }
         $wo = $this->CI->crm_work_order_model->find($est['work_order_id']);
         if (!$wo) {
@@ -260,6 +268,57 @@ class Work_order_customer
             $this->_reply($phone, 'Sure — our service advisor will call you shortly about your car '.$wo['vehicle_number'].'.', $wo);
         }
         return TRUE;
+    }
+
+    /** Approve / Call me tapped under an ES estimate on WhatsApp. */
+    protected function _es_reply(array $es, $action, $phone)
+    {
+        $em = $this->CI->crm_estimate_model;
+        $wm = $this->CI->crm_work_order_model;
+        if (!in_array($es['status'], array('draft', 'sent'), TRUE)) {
+            return TRUE;   // already answered (double tap)
+        }
+        $car = $es['vehicle_number'] ?: 'your car';
+        $wo_id = (int) $es['work_order_id'];
+        $wo = $wo_id ? $wm->find($wo_id) : NULL;
+        if ($wo && in_array($wo['status'], array('delivered', 'returned'), TRUE)) {
+            $wo = NULL;
+        }
+        if ($action === 'approve') {
+            $em->update($es['id'], array('status' => 'approved', 'responded_at' => date('Y-m-d H:i:s'), 'response_via' => 'whatsapp'));
+            if ($wo) {
+                $em->copy_to_work_order($em->find($es['id']), $wo_id, 0);
+                $wm->log($wo_id, 0, 'note', '✅ Customer approved estimate '.$es['es_number'].' ('.self::rupees($es['grand_total']).') on WhatsApp. Go ahead.');
+            } else {
+                $this->_es_task($es, 'APPROVED estimate '.$es['es_number'].' on WhatsApp - open the work order');
+            }
+            $this->_reply($phone, 'Thank you! We are going ahead with the work on your car '.$car.' ('.self::rupees($es['grand_total']).'). We will message you when it is ready.', $wo ?: array('booking_id' => NULL));
+            return TRUE;
+        }
+        if ($wo) {
+            $wm->log($wo_id, 0, 'estimate', 'Customer asked for a call about estimate '.$es['es_number']);
+        }
+        $this->_es_task($es, 'asked for a call about estimate '.$es['es_number']);
+        $this->_reply($phone, 'Sure - our service advisor will call you shortly about your car '.$car.'.', $wo ?: array('booking_id' => NULL));
+        return TRUE;
+    }
+
+    protected function _es_task(array $es, $what)
+    {
+        $assignee = (int) ($es['advisor_id'] ?: $es['created_by']);
+        if (!$assignee || !$this->CI->db->table_exists('crm_tasks')) {
+            return;
+        }
+        $this->CI->load->model('crm_task_model');
+        $this->CI->crm_task_model->create(array(
+            'title'               => mb_substr('Call '.$es['customer_name'].' ('.$es['customer_mobile'].'): '.$what.' · '.$es['vehicle_number'], 0, 200),
+            'due_at'              => date('Y-m-d H:i:s', time() + 30 * 60),
+            'status'              => 'pending',
+            'priority'            => 1,
+            'assignee_admin_id'   => $assignee,
+            'created_by_admin_id' => NULL,
+            'notes'               => 'Estimate: '.admin_url('estimates/'.(int) $es['id']),
+        ));
     }
 
     // ---- stage updates ---------------------------------------------------------------

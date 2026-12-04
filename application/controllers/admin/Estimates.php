@@ -360,6 +360,27 @@ class Estimates extends Admin_Controller
         redirect(admin_url('job-cards/'.(int) $wo['id']));
     }
 
+    /** GET: estimate PDF (?dl=1 to download). */
+    public function pdf($id)
+    {
+        $this->require_perm('bookings.view');
+        $est = $this->_est_or_404($id);
+        $this->load->library('job_documents');
+        $this->_pdf_out($this->job_documents->estimate_pdf($est), $est['es_number'].'.pdf');
+    }
+
+    /** POST: send the estimate PDF from the YMO WhatsApp number (Approve / Call me buttons). */
+    public function send($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $est = $this->_est_or_404($id);
+        $this->load->library('job_documents');
+        list($ok, $msg) = $this->job_documents->send_estimate($est, (int) $this->admin['id']);
+        $this->flash($ok ? 'success' : 'error', $msg);
+        redirect(admin_url('estimates/'.(int) $id));
+    }
+
     public function delete($id)
     {
         $this->require_perm('bookings.edit');
@@ -406,6 +427,16 @@ class Estimates extends Admin_Controller
             'tax_pct'         => $tax !== NULL && $tax !== '' ? max(0, (float) $tax) : 0,
             'tax_inclusive'   => $this->input->post('tax_inclusive') === '0' ? 0 : 1,
         );
+    }
+
+    protected function _pdf_out($bytes, $name)
+    {
+        if ($bytes === NULL) {
+            show_error('The PDF could not be made: '.$this->job_documents->last_error(), 500);
+        }
+        $this->output->set_header('Content-Type: application/pdf')
+            ->set_header('Content-Disposition: '.($this->input->get('dl') ? 'attachment' : 'inline').'; filename="'.$name.'"')
+            ->set_header('Cache-Control: private, no-store')->set_output($bytes);
     }
 
     protected function _est_or_404($id)

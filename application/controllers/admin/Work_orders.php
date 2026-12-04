@@ -704,6 +704,27 @@ class Work_orders extends Admin_Controller
         redirect(admin_url('job-cards'));
     }
 
+    /** GET: work order PDF (?dl=1 to download). */
+    public function pdf($id)
+    {
+        $this->require_perm('bookings.view');
+        $wo = $this->_wo_or_404($id);
+        $this->load->library('job_documents');
+        $this->_pdf_out($this->job_documents->work_order_pdf($wo), $wo['ro_number'].'.pdf');
+    }
+
+    /** POST: send the work order PDF from the YMO WhatsApp number. */
+    public function send_pdf($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $this->load->library('job_documents');
+        list($ok, $msg) = $this->job_documents->send_work_order($wo, (int) $this->admin['id']);
+        $this->flash($ok ? 'success' : 'error', $msg);
+        redirect(admin_url('job-cards/'.(int) $id));
+    }
+
     /** Printable job card (A4) for the workshop file / customer acknowledgement. */
     public function print_card($id)
     {
@@ -783,6 +804,16 @@ class Work_orders extends Admin_Controller
     }
 
     // --- helpers -----------------------------------------------------------
+
+    protected function _pdf_out($bytes, $name)
+    {
+        if ($bytes === NULL) {
+            show_error('The PDF could not be made: '.$this->job_documents->last_error(), 500);
+        }
+        $this->output->set_header('Content-Type: application/pdf')
+            ->set_header('Content-Disposition: '.($this->input->get('dl') ? 'attachment' : 'inline').'; filename="'.$name.'"')
+            ->set_header('Cache-Control: private, no-store')->set_output($bytes);
+    }
 
     protected function _estimates_for($id)
     {

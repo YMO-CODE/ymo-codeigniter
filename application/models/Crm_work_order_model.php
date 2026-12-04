@@ -291,6 +291,31 @@ class Crm_work_order_model extends CI_Model
         return $out;
     }
 
+    /**
+     * Cars in the workshop right now (work order not delivered / returned), keyed by the
+     * customer's 10-digit mobile. For the WhatsApp inbox "In service" tag and filter.
+     * @param string[]|null $mobiles10 only these numbers; NULL = all
+     * @return array mobile10 => list of rows (id, ro_number, status, vehicle_number)
+     */
+    public function in_service_by_mobile($mobiles10 = NULL)
+    {
+        $out = array();
+        if (!$this->ensure_schema() || (is_array($mobiles10) && !$mobiles10)) {
+            return $out;
+        }
+        $m10 = "RIGHT(REPLACE(REPLACE(REPLACE(u.mobile, ' ', ''), '-', ''), '+', ''), 10)";
+        $this->db->select("w.id, w.ro_number, w.status, v.vehicle_number, $m10 AS m10", FALSE)
+            ->from(self::T.' w')->join('users u', 'u.id = w.user_id')->join('vehicles v', 'v.id = w.vehicle_id', 'left')
+            ->where('w.deleted_at IS NULL', NULL, FALSE)->where_not_in('w.status', array('delivered', 'returned'));
+        if (is_array($mobiles10)) {
+            $this->db->where($m10.' IN ('.implode(',', array_map(array($this->db, 'escape'), array_values(array_unique(array_map('strval', $mobiles10))))).')', NULL, FALSE);
+        }
+        foreach ($this->db->order_by('w.id', 'DESC')->limit(1000)->get()->result_array() as $r) {
+            $out[$r['m10']][] = $r;
+        }
+        return $out;
+    }
+
     /** A customer's work orders, newest first, with invoice number and amount received. */
     public function for_user($user_id, $limit = 50)
     {
