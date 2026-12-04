@@ -40,11 +40,24 @@ class Inbox extends Crm_Controller
         foreach (array_keys($svc_all) as $m10) {
             if (strlen((string) $m10) === 10) { $svc_phones[] = '91'.$m10; }
         }
-        if ($svc && $show === 'unread' && $this->input->get('show') === NULL) {
+        // "Campaign replies": people a campaign reached in the last 30 days who wrote back.
+        $this->load->model('crm_campaign_model');
+        $cmp = $this->input->get('cmp') ? 1 : 0;
+        $cmp_all = $this->crm_campaign_model->responders(30);
+        $cmp_phones = array_map(function ($m) { return '91'.$m; }, array_keys($cmp_all));
+        if (($svc || $cmp) && $show === 'unread' && $this->input->get('show') === NULL) {
             $show = 'all';
         }
+        $only = NULL;
+        if ($svc && $cmp) {
+            $only = array_values(array_intersect($svc_phones, $cmp_phones));
+        } elseif ($svc) {
+            $only = $svc_phones;
+        } elseif ($cmp) {
+            $only = $cmp_phones;
+        }
 
-        $list = $this->crm_wa_message_model->conversations($show === 'unread', $q, $per, ($page - 1) * $per, $src, $svc ? $svc_phones : NULL);
+        $list = $this->crm_wa_message_model->conversations($show === 'unread', $q, $per, ($page - 1) * $per, $src, $only);
         $sources = $this->crm_wa_message_model->latest_sources(array_column($list['rows'], 'phone'));
         $m10s = array_map(function ($p) { return substr(preg_replace('/\D+/', '', $p), -10); }, array_column($list['rows'], 'phone'));
         $ests = $this->crm_estimate_model->open_by_mobile($m10s);
@@ -52,6 +65,7 @@ class Inbox extends Crm_Controller
             $k = substr(preg_replace('/\D+/', '', $r['phone']), -10);
             $r['service'] = $svc_all[$k] ?? array();
             $r['estimates'] = $ests[$k] ?? array();
+            $r['campaigns'] = $cmp_all[$k] ?? array();
             $r['who'] = $this->_who($r['phone']);
             $r['source'] = isset($sources[$r['phone']]) ? $sources[$r['phone']] : NULL;
             if (!empty($r['last'])) {
@@ -67,6 +81,8 @@ class Inbox extends Crm_Controller
             'src'     => $src,
             'svc'     => $svc,
             'svc_count' => count($svc_phones),
+            'cmp'     => $cmp,
+            'cmp_count' => count($cmp_phones),
             'src_counts' => $this->crm_wa_message_model->source_counts(),
             'page'    => $page,
             'pages'   => max(1, (int) ceil($list['total'] / $per)),
@@ -89,6 +105,7 @@ class Inbox extends Crm_Controller
             $data['who_service'] = $svc_all[$k] ?? array();
             $e = $this->crm_estimate_model->open_by_mobile(array($k));
             $data['who_estimates'] = $e[$k] ?? array();
+            $data['who_campaigns'] = $cmp_all[$k] ?? array();
             $data['sources']   = $this->crm_wa_message_model->sources_for($phone, 10);
             $data['in_window'] = $this->crm_wa_message_model->in_service_window($phone);
             $data['unread']    = $this->crm_wa_message_model->unread_count();

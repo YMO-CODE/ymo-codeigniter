@@ -1,32 +1,64 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
-$money = function ($n) { return 'Rs. '.number_format((float) $n, 2); };
+/*
+ * Services and Parts tables in the OkMechanic layout. Accepts invoice lines (cgst/sgst/igst/hsn_sac)
+ * or work order / estimate lines (tax_amount only: split into CGST + SGST, or IGST when $inter).
+ * Expects: $lines, optional $inter, $sac (default SAC for services), $hsn (default HSN for parts), $show_done.
+ */
+$inter = !empty($inter);
+$f2 = function ($n) { return number_format((float) $n, 2); };
 $num = function ($v) { return rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.'); };
-foreach (array('service' => 'Services / labour', 'part' => 'Spare parts') as $type => $title):
-    $rows = array_values(array_filter($lines, function ($l) use ($type) { return $l['type'] === $type; }));
-    if (!$rows) { continue; } ?>
-<h3><?= $title; ?></h3>
+$rows = array('service' => array(), 'part' => array());
+foreach ($lines as $l) {
+    $tax = isset($l['cgst']) ? (float) $l['cgst'] + (float) $l['sgst'] + (float) $l['igst'] : (float) ($l['tax_amount'] ?? 0);
+    $type = ($l['type'] ?? 'service') === 'part' ? 'part' : 'service';
+    $rows[$type][] = array(
+        'name'  => $l['name'],
+        'sub'   => trim((string) ($l['description'] ?? '')),
+        'code'  => trim((string) ($l['hsn_sac'] ?? '')) !== '' ? $l['hsn_sac'] : ($type === 'part' ? ($hsn ?? '') : ($sac ?? '')),
+        'qty'   => (float) $l['qty'],
+        'rate'  => (float) $l['rate'],
+        'disc'  => (float) ($l['discount_pct'] ?? 0),
+        'pct'   => (float) $l['tax_pct'],
+        'cgst'  => isset($l['cgst']) ? (float) $l['cgst'] : ($inter ? 0 : $tax / 2),
+        'sgst'  => isset($l['sgst']) ? (float) $l['sgst'] : ($inter ? 0 : $tax / 2),
+        'igst'  => isset($l['igst']) ? (float) $l['igst'] : ($inter ? $tax : 0),
+        'amt'   => (float) $l['amount'],
+        'done'  => !empty($l['done_at']),
+        'wait'  => ($l['approval'] ?? '') === 'pending',
+    );
+}
+foreach (array('service' => array('Services', 'SAC'), 'part' => array('Parts', 'HSN')) as $type => $hd):
+    if (!$rows[$type]) { continue; }
+    $t = array('qty' => 0, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'amt' => 0);
+?>
 <table class="items">
-  <thead><tr><th style="width:4%">#</th><th>Item</th><th class="r" style="width:8%">Qty</th><th class="r" style="width:15%">Rate</th><th class="r" style="width:12%">GST</th><th class="r" style="width:16%">Amount</th><?php if (!empty($show_done)): ?><th style="width:6%">Done</th><?php endif; ?></tr></thead>
+  <thead><tr>
+    <th style="width:4%">#</th><th><?= $hd[0]; ?></th><th style="width:9%"><?= $hd[1]; ?></th><th class="r" style="width:7%">Qty</th><th class="r" style="width:11%">Rate</th>
+    <?php if ($inter): ?><th class="r" style="width:15%">IGST</th><?php else: ?><th class="r" style="width:12%">CGST</th><th class="r" style="width:12%">SGST/UGST</th><?php endif; ?>
+    <th class="r" style="width:12%">Amount</th><?php if (!empty($show_done)): ?><th class="c" style="width:6%">Done</th><?php endif; ?>
+  </tr></thead>
   <tbody>
-  <?php foreach ($rows as $i => $l): ?>
-    <tr>
+  <?php foreach ($rows[$type] as $i => $r): foreach ($t as $k => $_) { $t[$k] += $r[$k === 'amt' ? 'amt' : $k]; } $half = $num($r['pct'] / 2); ?>
+    <tr class="<?= $i % 2 ? 'z' : ''; ?>">
       <td><?= $i + 1; ?></td>
-      <td><?= html_escape($l['name']); ?><?php if ((float) $l['discount_pct'] > 0): ?> <span class="muted"><?= $num($l['discount_pct']); ?>% off</span><?php endif; ?>
-        <?php if (!empty($l['approval']) && $l['approval'] === 'pending'): ?> <span class="muted">(waiting for your OK)</span><?php endif; ?>
-        <?php if (trim((string) $l['description']) !== ''): ?><div class="muted small"><?= html_escape(mb_strimwidth($l['description'], 0, 300, '…')); ?></div><?php endif; ?></td>
-      <td class="r"><?= $num($l['qty']); ?></td>
-      <td class="r"><?= $money($l['rate']); ?></td>
-      <td class="r"><?= (float) $l['tax_pct'] > 0 ? $num($l['tax_pct']).'% '.((int) $l['tax_inclusive'] ? 'incl.' : 'extra') : '-'; ?></td>
-      <td class="r"><?= $money($l['amount']); ?></td>
-      <?php if (!empty($show_done)): ?><td><?= !empty($l['done_at']) ? 'Yes' : ''; ?></td><?php endif; ?>
+      <td><div class="nm"><?= html_escape($r['name']); ?></div>
+        <?php if ($r['sub'] !== ''): ?><div class="sub"><?= html_escape(mb_strimwidth(preg_replace('/\s+/', ' ', $r['sub']), 0, 260, '…')); ?></div><?php endif; ?>
+        <?php if ($r['disc'] > 0): ?><div class="sub"><?= $num($r['disc']); ?>% discount</div><?php endif; ?>
+        <?php if ($r['wait']): ?><div class="sub">Waiting for your approval</div><?php endif; ?></td>
+      <td class="mut"><?= html_escape($r['code'] !== '' ? $r['code'] : 'N/A'); ?></td>
+      <td class="r"><?= $num($r['qty']); ?></td>
+      <td class="r"><?= $f2($r['rate']); ?></td>
+      <?php if ($inter): ?><td class="r nw"><?= $f2($r['igst']); ?> <span class="mut">(<?= $num($r['pct']); ?>%)</span></td>
+      <?php else: ?><td class="r nw"><?= $f2($r['cgst']); ?> <span class="mut">(<?= $half; ?>%)</span></td><td class="r nw"><?= $f2($r['sgst']); ?> <span class="mut">(<?= $half; ?>%)</span></td><?php endif; ?>
+      <td class="r b"><?= $f2($r['amt']); ?></td>
+      <?php if (!empty($show_done)): ?><td class="c done"><?= $r['done'] ? '&#10003;' : ''; ?></td><?php endif; ?>
     </tr>
   <?php endforeach; ?>
+    <tr class="tot">
+      <td></td><td>Total <?= strtolower($hd[0]); ?></td><td></td><td class="r"><?= $num($t['qty']); ?></td><td></td>
+      <?php if ($inter): ?><td class="r"><?= $f2($t['igst']); ?></td><?php else: ?><td class="r"><?= $f2($t['cgst']); ?></td><td class="r"><?= $f2($t['sgst']); ?></td><?php endif; ?>
+      <td class="r"><?= $f2($t['amt']); ?></td><?php if (!empty($show_done)): ?><td></td><?php endif; ?>
+    </tr>
   </tbody>
 </table>
-<?php endforeach;
-$sum = function ($k) use ($lines) { return array_sum(array_map(function ($l) use ($k) { return (float) $l[$k]; }, $lines)); }; ?>
-<table class="tot">
-  <tr><td class="muted">Taxable value</td><td class="r"><?= $money($sum('taxable')); ?></td></tr>
-  <tr><td class="muted">GST</td><td class="r"><?= $money($sum('tax_amount')); ?></td></tr>
-  <tr class="big"><td><?= html_escape($total_label); ?></td><td class="r"><?= $money($sum('amount')); ?></td></tr>
-</table>
+<?php endforeach; ?>

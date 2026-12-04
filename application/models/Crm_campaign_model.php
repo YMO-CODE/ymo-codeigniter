@@ -282,6 +282,31 @@ class Crm_campaign_model extends CI_Model
         return $out;
     }
 
+    /**
+     * Campaign responders: people a campaign reached in the last $days days who then messaged us
+     * on WhatsApp. For the inbox tag and filter.
+     * @return array mobile10 => list of array(id, name, sent_at), newest campaign first
+     */
+    public function responders($days = 30)
+    {
+        $out = array();
+        if (!$this->db->table_exists(self::RECIP_TABLE) || !$this->db->table_exists('crm_wa_messages')) {
+            return $out;
+        }
+        $m10 = "RIGHT(REPLACE(REPLACE(REPLACE(r.mobile, ' ', ''), '-', ''), '+', ''), 10)";
+        $rows = $this->db->query("SELECT $m10 AS m10, c.id, c.name, MAX(r.sent_at) AS sent_at
+            FROM ".self::RECIP_TABLE." r JOIN ".self::TABLE." c ON c.id = r.campaign_id
+            WHERE r.status = 'sent' AND r.mobile <> '' AND r.sent_at > ?
+              AND EXISTS (SELECT 1 FROM crm_wa_messages m WHERE m.phone = CONCAT('91', $m10) AND m.direction = 'in' AND m.created_at > r.sent_at)
+            GROUP BY m10, c.id, c.name ORDER BY sent_at DESC LIMIT 2000", array(date('Y-m-d H:i:s', time() - (int) $days * 86400)))->result_array();
+        foreach ($rows as $r) {
+            if (strlen((string) $r['m10']) === 10) {
+                $out[$r['m10']][] = $r;
+            }
+        }
+        return $out;
+    }
+
     public function has_recipients($campaign_id)
     {
         return $this->db->where('campaign_id', (int) $campaign_id)->count_all_results(self::RECIP_TABLE) > 0;

@@ -32,20 +32,23 @@ class Job_documents
 
     public function estimate_pdf(array $est)
     {
+        $lines = array_values(array_filter($this->CI->crm_estimate_model->lines($est['id']), function ($l) { return (int) $l['selected'] === 1; }));
         return $this->_render('pdf/estimate', array(
             'est'   => $est,
-            'lines' => array_values(array_filter($this->CI->crm_estimate_model->lines($est['id']), function ($l) { return (int) $l['selected'] === 1; })),
+            'lines' => $lines,
             'link'  => self::estimate_link($est),
-        ) + $this->_biz($est['workshop']));
+        ) + $this->_common($est['workshop'], array_sum(array_column($lines, 'amount'))));
     }
 
     public function work_order_pdf(array $wo)
     {
+        $lines = $this->CI->crm_work_order_model->lines($wo['id']);
+        $total = array_sum(array_map(function ($l) { return $l['approval'] === 'declined' ? 0 : (float) $l['amount']; }, $lines));
         return $this->_render('pdf/work_order', array(
             'wo'    => $wo,
-            'lines' => $this->CI->crm_work_order_model->lines($wo['id']),
+            'lines' => $lines,
             'techs' => $this->CI->crm_work_order_model->technicians($wo['id']),
-        ) + $this->_biz($wo['workshop']));
+        ) + $this->_common($wo['workshop'], $total));
     }
 
     public static function estimate_link(array $est)
@@ -110,6 +113,14 @@ class Job_documents
         return array(TRUE, 'Work order '.$wo['ro_number'].' sent from the YMO WhatsApp number.');
     }
 
+    /** "Page 1 of 2" at the bottom centre of every page (call after render()). */
+    public static function page_numbers($d)
+    {
+        $c = $d->getCanvas();
+        $font = $d->getFontMetrics()->getFont('DejaVu Sans');
+        $c->page_text($c->get_width() / 2 - 20, $c->get_height() - 20, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, 6.5, array(0.6, 0.6, 0.6));
+    }
+
     // ---- internals -------------------------------------------------------------
 
     /**
@@ -163,12 +174,23 @@ class Job_documents
         return array($phone, '');
     }
 
-    protected function _biz($workshop)
+    /** Seller (same details as the invoice), SAC / HSN defaults, amount in words, the standing offer. */
+    protected function _common($workshop, $total)
     {
+        $this->CI->load->model('crm_billing_model');
+        $this->CI->load->library('job_invoice_service');
+        $this->CI->crm_billing_model->ensure_schema();
+        $s = $this->CI->crm_billing_model->settings();
         $f = APPPATH.'config/marketing_business.php';
         $biz = is_file($f) ? (require $f) : array();
-        $ws = ymo_review_workshops();
-        return array('biz' => is_array($biz) ? $biz : array(), 'workshop' => $workshop !== '' && isset($ws[$workshop]) ? $ws[$workshop]['label'] : '');
+        $offer = is_array($biz) && !empty($biz['standing_offer']['show']) ? (string) $biz['standing_offer']['text'].'.' : '';
+        return array(
+            'seller' => $this->CI->crm_billing_model->seller_for((string) $workshop),
+            'sac'    => $s['bill_sac_service'],
+            'hsn'    => $s['bill_hsn_part'],
+            'words'  => Job_invoice_service::rupees_in_words(round((float) $total)),
+            'offer'  => $offer,
+        );
     }
 
     protected function _render($view, array $data)
@@ -188,6 +210,7 @@ class Job_documents
             $d->loadHtml($this->CI->load->view($view, $data, TRUE));
             $d->setPaper('A4', 'portrait');
             $d->render();
+            self::page_numbers($d);
             return $d->output();
         } catch (Exception $e) {
             $this->last_error = $e->getMessage();

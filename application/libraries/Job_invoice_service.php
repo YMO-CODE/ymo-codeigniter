@@ -106,6 +106,7 @@ class Job_invoice_service
             $d->loadHtml($html);
             $d->setPaper('A4', 'portrait');
             $d->render();
+            $d->getCanvas()->page_text($d->getCanvas()->get_width() / 2 - 20, $d->getCanvas()->get_height() - 20, 'Page {PAGE_NUM} of {PAGE_COUNT}', $d->getFontMetrics()->getFont('DejaVu Sans'), 6.5, array(0.6, 0.6, 0.6));
             return $d->output();
         } catch (Exception $e) {
             $this->last_error = $e->getMessage();

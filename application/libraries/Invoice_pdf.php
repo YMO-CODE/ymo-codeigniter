@@ -50,6 +50,7 @@ class Invoice_pdf
             $dompdf->loadHtml($html);
             $dompdf->setPaper('A4', 'portrait');
             $dompdf->render();
+            $dompdf->getCanvas()->page_text($dompdf->getCanvas()->get_width() / 2 - 20, $dompdf->getCanvas()->get_height() - 20, 'Page {PAGE_NUM} of {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('DejaVu Sans'), 6.5, array(0.6, 0.6, 0.6));
             $output = $dompdf->output();
         } catch (Exception $e) {
             $this->last_error = $e->getMessage();

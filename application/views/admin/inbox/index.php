@@ -1,7 +1,7 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $open = $phone !== '';
-$qs = function (array $changes) use ($show, $q, $src, $svc) {
-    $p = array_filter(array_merge(array('show' => $show, 'q' => $q, 'src' => $src, 'svc' => $svc ?: NULL), $changes), function ($v) { return $v !== NULL && $v !== ''; });
+$qs = function (array $changes) use ($show, $q, $src, $svc, $cmp) {
+    $p = array_filter(array_merge(array('show' => $show, 'q' => $q, 'src' => $src, 'svc' => $svc ?: NULL, 'cmp' => $cmp ?: NULL), $changes), function ($v) { return $v !== NULL && $v !== ''; });
     return $p ? '?'.http_build_query($p) : '';
 };
 $label = function ($m) {
@@ -49,6 +49,19 @@ $svc_chips = function ($wos, $ests, $links) use ($WS) {
     }
     return $h;
 };
+// Campaign this person replied to (reached in the last 30 days, then wrote to us).
+$cmp_chips = function ($camps, $links) {
+    $h = '';
+    foreach (array_slice($camps, 0, 1) as $c) {
+        $t = '<span class="mi" style="font-size:.95rem;vertical-align:-2px">campaign</span> '.html_escape(mb_strimwidth($c['name'], 0, 34, '…'));
+        $h .= $links ? '<a class="ymo-svc ymo-svc-cmp" href="'.admin_url('campaigns/'.(int) $c['id']).'" title="Replied after this campaign ('.html_escape(date('d M', strtotime($c['sent_at']))).')">'.$t.'</a>'
+                     : '<span class="ymo-svc ymo-svc-cmp" title="Replied after this campaign">'.$t.'</span>';
+    }
+    if (count($camps) > 1) {
+        $h .= '<span class="ymo-svc ymo-svc-cmp">+'.(count($camps) - 1).'</span>';
+    }
+    return $h;
+};
 $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_all', 'read' => 'done_all', 'failed' => 'error');
 ?>
 <?php if (!$ready): ?>
@@ -69,10 +82,12 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                 <?php endforeach; ?>
             </div>
             <a class="btn btn-sm <?= $svc ? 'btn-warning' : 'btn-outline-secondary'; ?>" href="<?= admin_url('inbox'.$qs(array('svc' => $svc ? NULL : 1, 'page' => NULL))); ?>" title="Customers whose car is in the workshop now"><span class="mi mi-sm mi-leading">car_repair</span>In service<?= $svc_count ? ' ('.(int) $svc_count.')' : ''; ?></a>
+            <a class="btn btn-sm <?= $cmp ? 'btn-info' : 'btn-outline-secondary'; ?>" href="<?= admin_url('inbox'.$qs(array('cmp' => $cmp ? NULL : 1, 'page' => NULL))); ?>" title="People a campaign reached in the last 30 days who wrote back"><span class="mi mi-sm mi-leading">campaign</span>Campaign replies<?= $cmp_count ? ' ('.(int) $cmp_count.')' : ''; ?></a>
             <form method="get" action="<?= admin_url('inbox'); ?>" class="flex-grow-1">
                 <input type="hidden" name="show" value="<?= html_escape($show); ?>">
                 <?php if ($src !== ''): ?><input type="hidden" name="src" value="<?= html_escape($src); ?>"><?php endif; ?>
                 <?php if ($svc): ?><input type="hidden" name="svc" value="1"><?php endif; ?>
+                <?php if ($cmp): ?><input type="hidden" name="cmp" value="1"><?php endif; ?>
                 <input class="form-control form-control-sm" type="search" name="q" placeholder="Search number" value="<?= html_escape($q); ?>">
             </form>
             <?php if ($unread): ?>
@@ -82,7 +97,13 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
             <?php endif; ?>
         </div>
         <?php if (!$rows): ?>
-            <p class="ymo-muted small p-3 mb-0"><?= $svc ? 'No WhatsApp chats with customers whose car is in the workshop'.($show === 'unread' ? ' and unread messages' : '').'.' : ''; ?><?= $svc ? '' : ($src !== '' ? 'No conversations from this source'.($show === 'unread' ? ' with unread messages' : '').'.' : ($show === 'unread' ? 'No unread messages. You are all caught up.' : 'No WhatsApp conversations yet.')); ?></p>
+            <?php
+            if ($cmp) { $empty = 'No campaign replies in the last 30 days'.($svc ? ' from customers whose car is in the workshop' : ''); }
+            elseif ($svc) { $empty = 'No WhatsApp chats with customers whose car is in the workshop'; }
+            elseif ($src !== '') { $empty = 'No conversations from this source'; }
+            else { $empty = $show === 'unread' ? 'No unread messages. You are all caught up' : 'No WhatsApp conversations yet'; }
+            if (($cmp || $svc || $src !== '') && $show === 'unread') { $empty .= ' with unread messages'; } ?>
+            <p class="ymo-muted small p-3 mb-0"><?= html_escape($empty); ?>.</p>
         <?php endif; ?>
         <?php foreach ($rows as $r):
             $rw = $r['who'];
@@ -98,7 +119,7 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                     <span class="small text-truncate <?= $r['unread'] ? '' : 'ymo-muted'; ?>"><?= $m && $m['direction'] === 'out' ? 'You: ' : ''; ?><?= $m ? html_escape(mb_strimwidth($label($m), 0, 80, '…')) : ''; ?></span>
                     <?php if ($r['unread']): ?><span class="badge rounded-pill bg-success"><?= (int) $r['unread']; ?></span><?php endif; ?>
                 </div>
-                <?php if ($r['service'] || $r['estimates']): ?><div class="mt-1"><?= $svc_chips($r['service'], $r['estimates'], FALSE); ?></div><?php endif; ?>
+                <?php if ($r['service'] || $r['estimates'] || $r['campaigns']): ?><div class="mt-1"><?= $svc_chips($r['service'], $r['estimates'], FALSE); ?><?= $cmp_chips($r['campaigns'], FALSE); ?></div><?php endif; ?>
                 <div class="small ymo-muted">
                     <?php if ($rw['booking']): ?>Booking <?= html_escape($rw['booking']['reference']); ?> · <?= html_escape(str_replace('_', ' ', $rw['booking']['status'])); ?>
                     <?php elseif ($rw['lead']): ?>Lead · <?= html_escape(crm_lead_stage_label($rw['lead']['stage'])); ?><?= $rw['lead']['assignee_name'] ? ' · '.html_escape($rw['lead']['assignee_name']) : ''; ?>
@@ -129,7 +150,7 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                     <div>
                         <strong><?= html_escape($who['name'] !== '' ? $who['name'] : '+'.$phone); ?></strong>
                         <div class="small ymo-muted">+<?= html_escape($phone); ?></div>
-                        <?php if (!empty($who_service) || !empty($who_estimates)): ?><div class="mt-1"><?= $svc_chips($who_service ?? array(), $who_estimates ?? array(), TRUE); ?></div><?php endif; ?>
+                        <?php if (!empty($who_service) || !empty($who_estimates) || !empty($who_campaigns)): ?><div class="mt-1"><?= $svc_chips($who_service ?? array(), $who_estimates ?? array(), TRUE); ?><?= $cmp_chips($who_campaigns ?? array(), crm_can('campaigns.view')); ?></div><?php endif; ?>
                         <?php $first_src = $sources ? $sources[0] : NULL;
                         if ($first_src && $first_src['kind'] !== 'direct'): ?>
                             <div class="small mt-1">
