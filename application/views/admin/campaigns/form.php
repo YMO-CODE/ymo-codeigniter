@@ -14,7 +14,7 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
         <div class="ymo-card">
             <h2 class="h4 mb-4"><?= $camp ? 'Edit campaign' : 'New campaign'; ?></h2>
             <?php echo validation_errors('<div class="alert alert-danger">', '</div>'); ?>
-            <?= form_open($camp ? admin_url('campaigns/'.$camp['id'].'/edit') : admin_url('campaigns/new')); ?>
+            <?= form_open_multipart($camp ? admin_url('campaigns/'.$camp['id'].'/edit') : admin_url('campaigns/new')); ?>
             <div class="row g-3">
                 <div class="col-md-8"><div class="form-floating"><input class="form-control" name="name" required value="<?= html_escape(set_value('name', $camp['name'] ?? '')); ?>"><label>Campaign name *</label></div></div>
                 <div class="col-md-4">
@@ -84,6 +84,17 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
                             <input class="form-control" name="wa_header_link" placeholder="https://" value="<?= html_escape(set_value('wa_header_link', $wa_cfg['header_link'])); ?>">
                             <label id="wa_header_label">Header media link (public https URL)</label>
                         </div>
+                        <div class="mt-2" id="wa_header_file_wrap" style="display:none">
+                            <label class="form-label small mb-1">Or upload the image (JPG or PNG, under 5 MB) - sent to WhatsApp, not stored on our server</label>
+                            <input type="file" class="form-control" name="wa_header_file" accept="image/jpeg,image/png">
+                            <?php if (!empty($wa_cfg['header_media_id'])): ?>
+                                <div class="small mt-1 <?= !empty($wa_cfg['header_media_ok']) ? 'text-success' : 'text-danger'; ?>">
+                                    Uploaded: <?= html_escape($wa_cfg['header_media_name'] ?: 'image'); ?> on <?= html_escape(date('j M Y', strtotime($wa_cfg['header_media_at']))); ?>
+                                    <?= !empty($wa_cfg['header_media_ok']) ? '(usable until '.date('j M', strtotime($wa_cfg['header_media_at']) + 29 * 86400).')' : '(expired - upload again)'; ?>
+                                    <label class="ms-2"><input type="checkbox" name="wa_header_remove" value="1"> remove</label>
+                                </div>
+                            <?php endif; ?>
+                        </div>
                         <p class="small ymo-muted mb-0 mt-2">Variables can use <code>{first_name}</code>, <code>{name}</code> or <code>{mobile}</code>. Templates are created and approved in WhatsApp Manager, then pulled in from <a href="<?= admin_url('whatsapp-templates'); ?>">WhatsApp templates</a>. Contacts who replied STOP are skipped.</p>
                     </div>
                 </div>
@@ -133,6 +144,7 @@ $wa_selectable = $wa_ready && !empty($wa_templates);
         }
         var media = ['image', 'document', 'video'].indexOf(header) !== -1;
         headerWrap.style.display = media ? '' : 'none';
+        document.getElementById('wa_header_file_wrap').style.display = media ? '' : 'none';
         headerLabel.textContent = 'Header ' + header + ' link (public https URL) *';
     }
 

@@ -29,6 +29,9 @@
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
+                    <?php if (!empty($wa_cfg['header_media_id'])): ?>
+                        <p class="small mt-1 mb-0 <?= !empty($wa_cfg['header_media_ok']) ? '' : 'text-danger'; ?>">Header image: <?= html_escape($wa_cfg['header_media_name'] ?: 'uploaded image'); ?>, uploaded <?= html_escape(date('j M Y', strtotime($wa_cfg['header_media_at']))); ?><?= !empty($wa_cfg['header_media_ok']) ? '' : ' - expired, upload it again'; ?></p>
+                    <?php endif; ?>
                     <?php if (!empty($wa_cfg['header_link'])): ?>
                         <p class="small mt-1 mb-0">Header media: <a href="<?= html_escape($wa_cfg['header_link']); ?>" target="_blank" rel="noopener"><?= html_escape($wa_cfg['header_link']); ?></a></p>
                     <?php endif; ?>

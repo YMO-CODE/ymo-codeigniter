@@ -565,14 +565,14 @@ class Crm_campaign_model extends CI_Model
                 if ($free_form) {
                     $text = $this->_render_wa_body((string) $wa_tpl['body_text'], $params)
                         ."\n\nReply here to book or ask a question. Reply STOP to stop offers.";
-                    $hdr = $this->_campaign_wa_header($wa_tpl, $wa_cfg['header_link']);
+                    $hdr = $this->_campaign_wa_header($wa_tpl, $wa_cfg);
                     $res = ($hdr && $hdr['type'] === 'image')
                         ? $ci->crm_messaging->send_whatsapp_image_link($r['mobile'], $hdr['link'], $text)
                         : $ci->crm_messaging->send_whatsapp_text($r['mobile'], $text);
                 } else {
                     $res = $ci->crm_messaging->send_whatsapp_template(
                         $r['mobile'], $wa_tpl['name'], $wa_tpl['language'], $params,
-                        $this->_campaign_wa_header($wa_tpl, $wa_cfg['header_link'])
+                        $this->_campaign_wa_header($wa_tpl, $wa_cfg)
                     );
                 }
                 $ok = $res['ok'];
@@ -643,7 +643,7 @@ class Crm_campaign_model extends CI_Model
                     $params[] = $this->_fill_wa_placeholders((string) $p, $r);
                 }
                 $res = $ci->crm_messaging->send_whatsapp_template($mobile, $tpl['name'], $tpl['language'], $params,
-                    $this->_campaign_wa_header($tpl, $cfg['header_link']));
+                    $this->_campaign_wa_header($tpl, $cfg));
                 $err = $res['ok'] ? '' : ($ci->crm_messaging->last_error() ?: 'WhatsApp send failed');
                 $ci->crm_wa_message_model->log(array(
                     'wa_message_id' => $res['message_id'],
@@ -712,9 +712,16 @@ class Crm_campaign_model extends CI_Model
             $raw = array();
         }
         $params = isset($raw['params']) && is_array($raw['params']) ? $raw['params'] : array_values(array_filter($raw, 'is_string'));
+        $media_at = (string) ($raw['header_media_at'] ?? '');
         return array(
-            'params'      => array_map('strval', $params),
-            'header_link' => trim((string) ($raw['header_link'] ?? '')),
+            'params'            => array_map('strval', $params),
+            'header_link'       => trim((string) ($raw['header_link'] ?? '')),
+            // Image uploaded to WhatsApp from the campaign form (kept by WhatsApp for 30 days).
+            'header_media_id'   => trim((string) ($raw['header_media_id'] ?? '')),
+            'header_media_name' => (string) ($raw['header_media_name'] ?? ''),
+            'header_media_at'   => $media_at,
+            'header_media_ok'   => trim((string) ($raw['header_media_id'] ?? '')) !== ''
+                && $media_at !== '' && strtotime($media_at) > time() - 29 * 86400,
         );
     }
 
@@ -737,13 +744,20 @@ class Crm_campaign_model extends CI_Model
         }, $body);
     }
 
-    protected function _campaign_wa_header(array $tpl, $link)
+    /** @param array $cfg wa_config() of the campaign */
+    protected function _campaign_wa_header(array $tpl, array $cfg)
     {
         $type = (string) ($tpl['header_type'] ?? '');
-        if (!in_array($type, array('image', 'document', 'video'), TRUE) || $link === '') {
+        if (!in_array($type, array('image', 'document', 'video'), TRUE)) {
             return NULL;
         }
-        return array('type' => $type, 'link' => $link);
+        if (!empty($cfg['header_media_ok'])) {
+            return array('type' => $type, 'id' => $cfg['header_media_id']);
+        }
+        if ((string) $cfg['header_link'] !== '') {
+            return array('type' => $type, 'link' => $cfg['header_link']);
+        }
+        return NULL;
     }
 
     /** Last 10 digits of every number that replied STOP / was opted out of WhatsApp. */

@@ -62,6 +62,9 @@ class Campaigns extends Crm_Controller
         if ($contact) {
             $test_name = (string) $contact['name'];
         }
+        if ($camp['channel'] === 'whatsapp') {
+            $this->_assert_whatsapp_ready($camp);
+        }
         $res = $this->crm_campaign_model->send_test($camp, $test_name, $mobile, $email, $this->mailer, $this->sms_gateway);
         $names = array('email' => 'Email', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp');
         $ok = $fail = array();
@@ -309,9 +312,14 @@ class Campaigns extends Crm_Controller
             $error = 'Pick an approved WhatsApp template for this campaign.';
         } elseif ($tpl['status'] !== 'APPROVED') {
             $error = 'WhatsApp template "'.$tpl['name'].'" is '.strtolower($tpl['status']).' - sync templates or pick another.';
-        } elseif (in_array($tpl['header_type'], array('image', 'document', 'video'), TRUE)
-            && $this->crm_campaign_model->wa_config($camp)['header_link'] === '') {
-            $error = 'Template "'.$tpl['name'].'" has a '.$tpl['header_type'].' header - add a public https link for it.';
+        } elseif (in_array($tpl['header_type'], array('image', 'document', 'video'), TRUE)) {
+            $cfg = $this->crm_campaign_model->wa_config($camp);
+            if (empty($cfg['header_media_ok']) && $cfg['header_link'] === '') {
+                $error = ($cfg['header_media_id'] !== ''
+                    ? 'The header '.$tpl['header_type'].' uploaded on '.date('j M', strtotime($cfg['header_media_at'])).' has expired on WhatsApp (30 days)'
+                    : 'Template "'.$tpl['name'].'" starts with an '.$tpl['header_type'].' and none is added yet')
+                    .' - edit the campaign and upload the '.$tpl['header_type'].' (or give a public https link).';
+            }
         }
         if ($error) {
             $this->flash('error', $error);
@@ -389,10 +397,36 @@ class Campaigns extends Crm_Controller
                 $params[] = trim((string) $p);
             }
             $wa_template_id = (int) $tpl['id'];
-            $wa_params_json = json_encode(array(
+            $wa = array(
                 'params'      => $params,
                 'header_link' => trim((string) $this->input->post('wa_header_link')),
-            ));
+            );
+            // Keep an image uploaded earlier unless a new one is chosen.
+            $old_cfg = $id && ($old_camp = $this->crm_campaign_model->find($id)) ? $this->crm_campaign_model->wa_config($old_camp) : NULL;
+            if ($old_cfg && $old_cfg['header_media_id'] !== '' && !$this->input->post('wa_header_remove')) {
+                $wa['header_media_id']   = $old_cfg['header_media_id'];
+                $wa['header_media_name'] = $old_cfg['header_media_name'];
+                $wa['header_media_at']   = $old_cfg['header_media_at'];
+            }
+            if (!empty($_FILES['wa_header_file']['tmp_name']) && is_uploaded_file($_FILES['wa_header_file']['tmp_name'])) {
+                $f = $_FILES['wa_header_file'];
+                $mime = function_exists('mime_content_type') ? (string) mime_content_type($f['tmp_name']) : (string) $f['type'];
+                if (!in_array($mime, array('image/jpeg', 'image/png'), TRUE) || (int) $f['size'] > 5 * 1024 * 1024) {
+                    $this->flash('error', 'The header image must be a JPG or PNG under 5 MB.');
+                    $this->_form($id ? $this->crm_campaign_model->find($id) : NULL);
+                    return;
+                }
+                $media_id = $this->crm_messaging->upload_whatsapp_media($f['tmp_name'], $mime);
+                if (!$media_id) {
+                    $this->flash('error', 'Could not upload the image to WhatsApp: '.$this->crm_messaging->last_error());
+                    $this->_form($id ? $this->crm_campaign_model->find($id) : NULL);
+                    return;
+                }
+                $wa['header_media_id']   = $media_id;
+                $wa['header_media_name'] = basename((string) $f['name']);
+                $wa['header_media_at']   = date('Y-m-d H:i:s');
+            }
+            $wa_params_json = json_encode($wa);
             if (trim($body) === '') {
                 $body = (string) $tpl['body_text'];
             }
