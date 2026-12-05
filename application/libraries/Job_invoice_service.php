@@ -238,6 +238,10 @@ class Job_invoice_service
                 'Payment '.Work_order_customer_money::fmt($amt).' ('.Crm_billing_model::MODES[$mode].') on '.$inv['invoice_number']
                 .($inv2['status'] === 'paid' ? ' · fully paid' : ' · '.Work_order_customer_money::fmt($inv2['balance']).' still due'));
         }
+        $this->CI->load->library('crm_alerts');
+        $this->CI->crm_alerts->all('💰 '.Work_order_customer_money::fmt($amt).' received · '.$inv['invoice_number'],
+            trim($inv['bill_name'].' · '.Crm_billing_model::MODES[$mode].' · '.($inv2['status'] === 'paid' ? 'fully paid' : Work_order_customer_money::fmt($inv2['balance']).' still due'), ' ·'),
+            admin_url('invoices/'.(int) $inv['id']), 'pay-'.(int) $inv['id'].'-'.substr(md5(microtime()), 0, 6), (int) $admin_id ?: NULL);
         return array(TRUE, 'Recorded '.Work_order_customer_money::fmt($amt).'. '.($inv2['status'] === 'paid' ? 'Invoice fully paid.' : Work_order_customer_money::fmt($inv2['balance']).' still due.'));
     }
 

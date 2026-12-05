@@ -93,6 +93,7 @@ class Cron extends CI_Controller
         $this->otp_model->purge_expired();
         $crm = $this->_run_crm_jobs();
         $rev = $this->_run_reviews();
+        $this->_push_morning();
 
         $secs = round(microtime(TRUE) - $started, 2);
         $this->_log("cron.run sent=$sent failed=$failed service=".count($due)." review=".count($review_due)
@@ -210,6 +211,61 @@ class Cron extends CI_Controller
             'subject' => $subject, 'all_team' => TRUE,
         ));
         $this->_log('cron.digest to='.$to.' sent='.($ok ? 1 : 0));
+    }
+
+    /**
+     * 7 AM phone alert to each person: their calls due today and overdue, plus team counts
+     * (new leads nobody owns, cars ready for delivery). Run alone: php public/index.php cli/cron morning
+     */
+    public function morning()
+    {
+        $this->_push_morning();
+    }
+
+    protected function _push_morning()
+    {
+        try {
+            if (!$this->db->table_exists('ymochat_push_subs')) {
+                return;
+            }
+            $today = date('Y-m-d 00:00:00');
+            $tomorrow = date('Y-m-d 00:00:00', strtotime('tomorrow'));
+            $team = array();
+            if ($this->db->table_exists('crm_leads')) {
+                $n = $this->db->where('assigned_to IS NULL', NULL, FALSE)->where('status', 'open')->where('deleted_at IS NULL', NULL, FALSE)
+                    ->where('created_at >', date('Y-m-d H:i:s', time() - 14 * 86400))->count_all_results('crm_leads');
+                if ($n) { $team[] = $n.' new lead'.($n > 1 ? 's' : '').' not assigned'; }
+            }
+            if ($this->db->table_exists('crm_work_orders')) {
+                $n = $this->db->where('status', 'ready')->where('deleted_at IS NULL', NULL, FALSE)->count_all_results('crm_work_orders');
+                if ($n) { $team[] = $n.' car'.($n > 1 ? 's' : '').' ready for delivery'; }
+                $n = $this->db->where_in('status', array('in_progress', 'on_hold'))->where('deleted_at IS NULL', NULL, FALSE)
+                    ->where('expected_delivery_at <', $today)->count_all_results('crm_work_orders');
+                if ($n) { $team[] = $n.' job'.($n > 1 ? 's' : '').' past the promised delivery'; }
+            }
+            $people = $this->db->select('DISTINCT s.admin_id', FALSE)->from('ymochat_push_subs s')
+                ->join('admin_users a', 'a.id = s.admin_id')->where('a.is_active', 1)->get()->result_array();
+            $this->load->model('ymochat_model');
+            $sent = 0;
+            foreach ($people as $p) {
+                $aid = (int) $p['admin_id'];
+                $mine = array();
+                if ($this->db->table_exists('crm_tasks')) {
+                    $over = $this->db->where('assignee_admin_id', $aid)->where('status', 'pending')->where('due_at <', $today)->count_all_results('crm_tasks');
+                    $due = $this->db->where('assignee_admin_id', $aid)->where('status', 'pending')->where('due_at >=', $today)->where('due_at <', $tomorrow)->count_all_results('crm_tasks');
+                    if ($due) { $mine[] = $due.' call'.($due > 1 ? 's' : '').' today'; }
+                    if ($over) { $mine[] = $over.' overdue'; }
+                }
+                if (!$mine && !$team) {
+                    continue;
+                }
+                $sent += $this->ymochat_model->push_to_admins(array($aid), '☀️ Today: '.($mine ? implode(', ', $mine) : 'no calls due'),
+                    $team ? implode(' · ', $team) : 'Open the CRM for details.', admin_url($mine ? 'tasks' : 'leads'), 'morning-'.date('Ymd'));
+            }
+            $this->_log('cron.morning push sent='.$sent);
+        } catch (Throwable $e) {
+            $this->_log('cron.morning push failed: '.$e->getMessage());
+        }
     }
 
     public function purge_otp()

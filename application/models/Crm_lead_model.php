@@ -528,7 +528,7 @@ class Crm_lead_model extends CI_Model
             return;
         }
         try {
-            $lead = $this->db->select('l.name, l.mobile, l.car_type, l.address, l.message, s.label AS source_label, s.slug AS source_slug')
+            $lead = $this->db->select('l.name, l.mobile, l.car_type, l.address, l.message, l.assigned_to, s.label AS source_label, s.slug AS source_slug')
                 ->from(self::TABLE.' l')->join('crm_lead_sources s', 's.id = l.source_id', 'left')
                 ->where('l.id', (int) $id)->get()->row_array();
             if (!$lead) {
@@ -556,15 +556,16 @@ class Crm_lead_model extends CI_Model
                 $bits[] = mb_strlen($msg) > 90 ? mb_substr($msg, 0, 89).'…' : $msg;
             }
             $ad = ($lead['source_slug'] === 'google_ads' || stripos($src, 'ads') !== FALSE) ? '🟡 ' : '🆕 ';
-            $this->load->model('ymochat_model');
-            $this->ymochat_model->push_alert(
-                $ad.'New lead · '.$name.' · '.$src,
-                implode(' · ', $bits) ?: 'Open the lead to call back.',
-                admin_url('leads/'.(int) $id),
-                'lead-'.(int) $id,
-                FALSE,
-                $skip_admin_id
-            );
+            // Assigned already (e.g. by a routing rule): only its owner. Unassigned: the whole team.
+            $this->load->library('crm_alerts');
+            $owner = (int) $lead['assigned_to'];
+            $args = array($ad.'New lead · '.$name.' · '.$src, implode(' · ', $bits) ?: 'Open the lead to call back.',
+                admin_url('leads/'.(int) $id), 'lead-'.(int) $id);
+            if ($owner && $owner !== (int) $skip_admin_id) {
+                $this->crm_alerts->to(array($owner), $args[0], $args[1], $args[2], $args[3]);
+            } else {
+                $this->crm_alerts->all($args[0], $args[1], $args[2], $args[3], $skip_admin_id);
+            }
         } catch (Throwable $e) {
             log_message('error', '[crm] new lead push failed for #'.(int) $id.': '.$e->getMessage());
         }

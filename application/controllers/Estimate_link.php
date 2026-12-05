@@ -76,6 +76,8 @@ class Estimate_link extends CI_Controller
                 $this->crm_work_order_model->log($wo_id, 0, 'estimate', 'Customer said no to estimate '.$est['es_number'].' (link)');
             }
             $this->_task($est, 'said NO to');
+            $this->load->library('crm_alerts');
+            $this->crm_alerts->estimate($est, '❌ Refused', 'The customer said no on the estimate link. '.$est['customer_mobile'], 'refused');
             redirect($back.'?done=refused');
         }
         $ids = array_map('intval', (array) $this->input->post('lines'));
@@ -94,6 +96,9 @@ class Estimate_link extends CI_Controller
         } else {
             $this->_task($est, 'APPROVED');
         }
+        $this->load->library('crm_alerts');
+        $this->crm_alerts->estimate($est, '✅ Approved', Work_order_customer::rupees($est['grand_total']).' approved on the estimate link'
+            .($wo && !in_array($wo['status'], array('delivered', 'returned'), TRUE) ? ', items copied to '.$wo['ro_number'].'.' : '. Open a work order.'), 'approved');
         redirect($back.'?done=approved');
     }
 

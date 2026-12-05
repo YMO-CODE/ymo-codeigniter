@@ -262,6 +262,10 @@ class Work_order_customer
             return TRUE;   // already handled (double tap)
         }
         $this->respond($est, $action, 'whatsapp');
+        $this->CI->load->library('crm_alerts');
+        $this->CI->crm_alerts->job($wo['id'], $action === 'approve' ? '✅ Estimate approved' : '📞 Call '.$wo['customer_name'],
+            $action === 'approve' ? $wo['customer_name'].' approved '.self::rupees($est['amount']).' on WhatsApp. Go ahead with the work.'
+                                  : 'Asked for a call about the estimate ('.self::rupees($est['amount']).'). '.$wo['customer_mobile'], 'est'.$action);
         if ($action === 'approve') {
             $this->_reply($phone, 'Thank you! We are going ahead with the work on your car '.$wo['vehicle_number'].' ('.self::rupees($est['amount']).'). We will message you when it is ready.', $wo);
         } else {
@@ -284,6 +288,10 @@ class Work_order_customer
         if ($wo && in_array($wo['status'], array('delivered', 'returned'), TRUE)) {
             $wo = NULL;
         }
+        $this->CI->load->library('crm_alerts');
+        $this->CI->crm_alerts->estimate($es, $action === 'approve' ? '✅ Approved' : '📞 Call back',
+            $action === 'approve' ? self::rupees($es['grand_total']).' approved on WhatsApp'.($wo ? ', items copied to '.$wo['ro_number'].'.' : '. Open a work order.')
+                                  : 'Asked for a call about the estimate. '.$es['customer_mobile'], $action);
         if ($action === 'approve') {
             $em->update($es['id'], array('status' => 'approved', 'responded_at' => date('Y-m-d H:i:s'), 'response_via' => 'whatsapp'));
             if ($wo) {

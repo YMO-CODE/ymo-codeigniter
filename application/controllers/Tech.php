@@ -175,6 +175,13 @@ class Tech extends CI_Controller
             $this->crm_work_order_model->set_line_done($id, $line_id, $done, 0, (int) $this->tech['id']);
         }
         $this->crm_work_order_model->log($id, 0, 'line', ($done ? 'Done: ' : 'Not done: ').$line['name'], (int) $this->tech['id'], $uid);
+        if ($done && !$line['done_at']) {
+            $left = array_filter($this->crm_work_order_model->lines($id), function ($l) { return $l['approval'] === 'approved' && empty($l['done_at']); });
+            if (!$left) {
+                $this->load->library('crm_alerts');
+                $this->crm_alerts->job($id, '🔧 All work done', 'Last item done by '.$this->tech['name'].': '.$line['name'].'. Check the car and mark it Ready.', 'alldone');
+            }
+        }
         return $this->_json(array('ok' => TRUE));
     }
 
@@ -199,6 +206,13 @@ class Tech extends CI_Controller
         if (!$ok) {
             return $this->_json(array('ok' => FALSE, 'error' => 'not_allowed', 'message' => $msg, 'job' => $this->_job_detail($wo)), 409);
         }
+        if (in_array($to, array('ready', 'on_hold'), TRUE)) {
+            $this->load->library('crm_alerts');
+            $note = trim((string) ($in['note'] ?? ''));
+            $this->crm_alerts->job($id, $to === 'ready' ? '🚗 Car ready' : '⏸ On hold',
+                ($to === 'ready' ? 'Marked Ready by '.$this->tech['name'].'. Generate the invoice and call the customer.' : 'Put on hold by '.$this->tech['name'].'.')
+                .($note !== '' ? ' "'.mb_substr($note, 0, 120).'"' : ''), $to);
+        }
         if ($uid !== NULL) {
             // Remember the phone's action id so a retry is not applied twice.
             $this->db->insert('crm_work_order_events', array(
@@ -222,6 +236,8 @@ class Tech extends CI_Controller
             return $this->_json(array('ok' => FALSE, 'error' => 'empty'), 422);
         }
         $this->crm_work_order_model->log($id, 0, 'tech_note', $text, (int) $this->tech['id'], $this->_uid($in));
+        $this->load->library('crm_alerts');
+        $this->crm_alerts->job($id, '📝 Note from '.$this->tech['name'], mb_substr($text, 0, 200), 'note-'.substr(sha1($text), 0, 8));
         return $this->_json(array('ok' => TRUE));
     }
 
