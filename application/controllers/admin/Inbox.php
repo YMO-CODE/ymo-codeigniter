@@ -101,10 +101,18 @@ class Inbox extends Crm_Controller
             }
             unset($m);
             $data['who']       = $this->_who($phone);
+            $this->load->model('crm_quick_reply_model');
+            $data['quick'] = crm_can('leads.edit') ? $this->crm_quick_reply_model->all() : array();
             $k = substr(preg_replace('/\D+/', '', $phone), -10);
             $data['who_service'] = $svc_all[$k] ?? array();
             $e = $this->crm_estimate_model->open_by_mobile(array($k));
             $data['who_estimates'] = $e[$k] ?? array();
+            $first = trim((string) strtok(trim((string) $data['who']['name']), ' '));
+            $data['qr_vars'] = array(
+                'name' => preg_match('/^(mr|mrs|ms|dr|shri|smt)\.?$/i', $first) ? trim((string) strtok(' ')) : $first,
+                'car'  => $data['who_service'] ? (string) $data['who_service'][0]['vehicle_number'] : '',
+                'ro'   => $data['who_service'] ? (string) $data['who_service'][0]['ro_number'] : '',
+            );
             $data['who_campaigns'] = $cmp_all[$k] ?? array();
             $data['sources']   = $this->crm_wa_message_model->sources_for($phone, 10);
             $data['in_window'] = $this->crm_wa_message_model->in_service_window($phone);
@@ -169,6 +177,51 @@ class Inbox extends Crm_Controller
         }
         $this->audit->log('admin', $this->admin['id'], 'crm.inbox.reply', 'crm_wa_message', 0, array('phone' => $phone));
         redirect($back);
+    }
+
+    /** GET: list of quick replies; POST: add or change one (id, shortcut, body). */
+    public function quick_replies()
+    {
+        $this->require_perm('leads.edit');
+        $this->load->model('crm_quick_reply_model');
+        if ($this->input->method() === 'post') {
+            $err = $this->crm_quick_reply_model->save((int) $this->input->post('id'), $this->input->post('shortcut'), $this->input->post('body'), (int) $this->admin['id']);
+            $this->flash($err === '' ? 'success' : 'error', $err === '' ? 'Saved.' : $err);
+            redirect(admin_url('inbox/quick-replies'));
+        }
+        $this->render('admin/inbox/quick_replies', array('title' => 'Quick replies', 'rows' => $this->crm_quick_reply_model->all()));
+    }
+
+    public function quick_reply_delete($id)
+    {
+        $this->require_perm('leads.edit');
+        if ($this->input->method() === 'post') {
+            $this->load->model('crm_quick_reply_model');
+            $this->crm_quick_reply_model->delete($id);
+            $this->flash('success', 'Deleted.');
+        }
+        redirect(admin_url('inbox/quick-replies'));
+    }
+
+    public function quick_reply_move($id)
+    {
+        $this->require_perm('leads.edit');
+        if ($this->input->method() === 'post') {
+            $this->load->model('crm_quick_reply_model');
+            $this->crm_quick_reply_model->move($id, (int) $this->input->post('dir'));
+        }
+        redirect(admin_url('inbox/quick-replies'));
+    }
+
+    /** POST id: count a use (sent by the reply box when a quick reply is picked). */
+    public function quick_reply_used()
+    {
+        $this->require_perm('leads.edit');
+        if ($this->input->method() === 'post') {
+            $this->load->model('crm_quick_reply_model');
+            $this->crm_quick_reply_model->used((int) $this->input->post('id'));
+        }
+        $this->output->set_content_type('application/json')->set_output('{"ok":true}');
     }
 
     /** POST inbox/read-all */

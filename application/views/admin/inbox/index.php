@@ -208,8 +208,9 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                 <?php if (!$can_reply): ?>
                     <p class="small ymo-muted mb-0">You can read this conversation; replying needs edit access to leads.</p>
                 <?php elseif ($in_window): ?>
+                    <?php $this->load->view('admin/inbox/_quick_bar', array('quick' => $quick ?? array(), 'qr_vars' => $qr_vars ?? array(), 'phone' => $phone)); ?>
                     <?= form_open(admin_url('inbox/'.$phone.'/reply'.$qs(array())), array('class' => 'd-flex gap-2 align-items-end')); ?>
-                        <textarea name="body" class="form-control" rows="2" maxlength="4096" placeholder="Type a reply…" required></textarea>
+                        <textarea name="body" class="form-control" rows="2" maxlength="4096" placeholder="Type a reply, or / for quick replies…" required></textarea>
                         <button class="btn btn-primary"><span class="mi mi-sm">send</span></button>
                     <?= form_close(); ?>
                     <p class="small ymo-muted mb-0 mt-1">Replies are free for 24 hours after their last message. Enter sends a new line; click the arrow to send.</p>

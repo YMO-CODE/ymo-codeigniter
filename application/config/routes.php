@@ -228,6 +228,10 @@ if (ymo_is_admin_host_request()) {
     $route['inbox'] = 'admin/inbox/index';
     $route['inbox/unread'] = 'admin/inbox/unread';
     $route['inbox/read-all'] = 'admin/inbox/read_all';
+    $route['inbox/quick-replies'] = 'admin/inbox/quick_replies';
+    $route['inbox/quick-replies/used'] = 'admin/inbox/quick_reply_used';
+    $route['inbox/quick-replies/(:num)/delete'] = 'admin/inbox/quick_reply_delete/$1';
+    $route['inbox/quick-replies/(:num)/move'] = 'admin/inbox/quick_reply_move/$1';
     $route['inbox/(:num)/reply'] = 'admin/inbox/reply/$1';
     $route['inbox/(:num)'] = 'admin/inbox/view/$1';
     $route['campaigns/delete'] = 'admin/campaigns/bulk_delete';
@@ -452,6 +456,10 @@ if (ymo_is_admin_host_request()) {
     $route['admin/inbox'] = 'admin/inbox/index';
     $route['admin/inbox/unread'] = 'admin/inbox/unread';
     $route['admin/inbox/read-all'] = 'admin/inbox/read_all';
+    $route['admin/inbox/quick-replies'] = 'admin/inbox/quick_replies';
+    $route['admin/inbox/quick-replies/used'] = 'admin/inbox/quick_reply_used';
+    $route['admin/inbox/quick-replies/(:num)/delete'] = 'admin/inbox/quick_reply_delete/$1';
+    $route['admin/inbox/quick-replies/(:num)/move'] = 'admin/inbox/quick_reply_move/$1';
     $route['admin/inbox/(:num)/reply'] = 'admin/inbox/reply/$1';
     $route['admin/inbox/(:num)'] = 'admin/inbox/view/$1';
     $route['admin/campaigns/delete'] = 'admin/campaigns/bulk_delete';
@@ -787,6 +795,10 @@ if (ymo_is_admin_host_request()) {
     $route['admin/inbox'] = 'admin/inbox/index';
     $route['admin/inbox/unread'] = 'admin/inbox/unread';
     $route['admin/inbox/read-all'] = 'admin/inbox/read_all';
+    $route['admin/inbox/quick-replies'] = 'admin/inbox/quick_replies';
+    $route['admin/inbox/quick-replies/used'] = 'admin/inbox/quick_reply_used';
+    $route['admin/inbox/quick-replies/(:num)/delete'] = 'admin/inbox/quick_reply_delete/$1';
+    $route['admin/inbox/quick-replies/(:num)/move'] = 'admin/inbox/quick_reply_move/$1';
     $route['admin/inbox/(:num)/reply'] = 'admin/inbox/reply/$1';
     $route['admin/inbox/(:num)'] = 'admin/inbox/view/$1';
     $route['admin/campaigns/delete'] = 'admin/campaigns/bulk_delete';
