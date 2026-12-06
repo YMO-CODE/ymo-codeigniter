@@ -65,7 +65,7 @@ $tlico = function ($e) use ($S) {
                 <li><a class="dropdown-item" href="<?= $base.'/pdf?dl=1'; ?>"><span class="mi mi-sm mi-leading">download</span>Download PDF</a></li>
                 <li><a class="dropdown-item" href="<?= $base.'/print'; ?>" target="_blank"><span class="mi mi-sm mi-leading">print</span>Print work order</a></li>
                 <?php if ($can && in_array('returned', $moves, TRUE)): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi mi-sm mi-leading">undo</span>Returned (car left without work)</button></li><?php endif; ?>
-                <?php if ($can && $st === 'draft'): ?><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Remove this draft work order?');")); ?><button class="dropdown-item text-danger"><span class="mi mi-sm mi-leading">delete</span>Remove draft</button><?= form_close(); ?></li><?php endif; ?>
+                <?php if ($can): ?><li><hr class="dropdown-divider"></li><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Delete work order ".html_escape($wo['ro_number'])."? It will disappear from all lists.".($invoice ? " Its invoice must be cancelled first." : "")."');")); ?><button class="dropdown-item text-danger"><span class="mi mi-sm mi-leading">delete</span>Delete work order</button><?= form_close(); ?></li><?php endif; ?>
             </ul>
         </div>
     </div>

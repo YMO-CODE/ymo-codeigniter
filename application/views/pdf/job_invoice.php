@@ -12,12 +12,6 @@ $left = '<div class="h" style="margin-top:0">Amount in words</div><div class="b"
 if (trim((string) $settings['bill_bank_text']) !== '') {
     $left .= '<div class="h">Bank Details</div><div>'.nl2br(html_escape(trim($settings['bill_bank_text']))).'</div>';
 }
-if (!$cancelled && (float) $inv['balance'] > 0) {
-    $left .= '<div class="h">Pay by UPI</div><table><tr>'
-        .($qr_png !== '' ? '<td style="width:104px"><img class="qr" src="'.$qr_png.'" alt=""></td>' : '')
-        .'<td style="padding-left:6px">'.($qr_png !== '' ? 'Scan with any UPI app<br>UPI ID: <b>'.html_escape($settings['bill_upi_vpa']).'</b><br>' : '')
-        .'Pay online: <span style="color:#1e88e5">'.html_escape(preg_replace('#^https?://#', '', $pay_url)).'</span></td></tr></table>';
-}
 if ($payments) {
     $left .= '<div class="h">Payments received</div>';
     foreach ($payments as $p) {

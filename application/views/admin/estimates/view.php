@@ -35,7 +35,7 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
             <button class="okw-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><span class="mi">more_vert</span></button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <?php if ($st !== 'draft' && $st !== 'converted'): ?><li><?= form_open($base.'/status'); ?><input type="hidden" name="to" value="draft"><button class="dropdown-item">Back to draft</button><?= form_close(); ?></li><?php endif; ?>
-                <?php if ($st !== 'converted'): ?><li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Remove this estimate?');")); ?><button class="dropdown-item text-danger">Remove estimate</button><?= form_close(); ?></li><?php endif; ?>
+                <li><?= form_open($base.'/delete', array('onsubmit' => "return confirm('Delete this estimate?".($st === 'converted' ? " Items already copied to the work order stay there." : "")."');")); ?><button class="dropdown-item text-danger"><span class="mi mi-sm mi-leading">delete</span>Delete estimate</button><?= form_close(); ?></li>
             </ul>
         </div>
         <?php endif; ?>

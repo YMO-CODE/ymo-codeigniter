@@ -167,16 +167,7 @@ class Job_invoice_service
             'force_whatsapp' => TRUE, 'sms_fallback' => FALSE, 'context' => 'admin.job_invoice_'.$kind);
         $n = $this->CI->customer_notifier;
         $used = '';
-        if ($kind === 'reminder' && (float) $inv['balance'] > 0) {
-            unset($opts['document']);
-            if ($n->notify($phone, 'payment_reminder', $vars, $opts)) {
-                $used = 'payment_reminder';
-            }
-            $opts['document'] = $tmp;
-        }
-        if ($used === '' && (float) $inv['balance'] > 0 && $n->notify($phone, 'invoice_pay', $vars, $opts)) {
-            $used = 'invoice_pay';
-        }
+        // No online payment: always the plain invoice template (no Pay now button).
         if ($used === '' && $n->notify($phone, 'invoice_sent', $vars, $opts)) {
             $used = 'invoice_sent';
         }
@@ -191,14 +182,10 @@ class Job_invoice_service
         $this->CI->crm_billing_model->update_invoice($inv['id'], $upd);
         if ($wo) {
             $this->CI->crm_work_order_model->log($wo['id'], (int) $admin_id, 'wa',
-                ($kind === 'reminder' ? 'Payment reminder' : 'Invoice '.$inv['invoice_number']).' sent on WhatsApp'.($used === 'invoice_sent' ? ' (PDF with UPI QR)' : ' with Pay now link'));
+                ($kind === 'reminder' ? 'Payment reminder' : 'Invoice '.$inv['invoice_number']).' sent on WhatsApp');
         }
         $msg = ($kind === 'reminder' ? 'Payment reminder' : 'Invoice').' sent on WhatsApp';
-        if ($used === 'invoice_sent') {
-            $msg .= '. The PDF carries the UPI QR and pay link; the "Pay now" button starts working once the new templates are approved (WhatsApp templates page).';
-        } else {
-            $msg .= ' with a Pay now button.';
-        }
+        $msg .= '.';
         return array(TRUE, $msg);
     }
 

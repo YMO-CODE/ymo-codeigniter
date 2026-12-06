@@ -687,18 +687,20 @@ class Work_orders extends Admin_Controller
             ->set_header('Cache-Control: private, max-age=3600')->set_output($bytes);
     }
 
-    /** POST: remove a draft job card opened by mistake. */
+    /** POST: delete a work order (soft delete). Blocked while it has a live invoice. */
     public function delete($id)
     {
         $this->require_perm('bookings.edit');
         $this->_post_only();
         $wo = $this->_wo_or_404($id);
-        if ($wo['status'] !== 'draft') {
-            $this->flash('error', 'Only a draft work order can be removed. Use Returned for a car that left without work.');
+        $this->load->model('crm_billing_model');
+        $inv = $this->crm_billing_model->for_work_order($id);
+        if ($inv) {
+            $this->flash('error', 'Cancel invoice '.$inv['invoice_number'].' first, then delete the work order.');
             redirect(admin_url('job-cards/'.$id));
         }
         $this->crm_work_order_model->soft_delete($id);
-        $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'deleted', 'Draft removed');
+        $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'deleted', 'Work order deleted (was '.$wo['status'].')');
         $this->audit->log('admin', $this->admin['id'], 'work_order.delete', 'work_order', (int) $id, array('ro' => $wo['ro_number']));
         $this->flash('success', $wo['ro_number'].' removed.');
         redirect(admin_url('job-cards'));

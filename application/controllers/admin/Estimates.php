@@ -386,10 +386,7 @@ class Estimates extends Admin_Controller
         $this->require_perm('bookings.edit');
         $this->_post_only();
         $est = $this->_est_or_404($id);
-        if ($est['status'] === 'converted') {
-            $this->flash('error', 'This estimate is already on a work order.');
-            redirect(admin_url('estimates/'.(int) $id));
-        }
+        // A converted estimate's items stay on the work order; only the estimate record goes.
         $this->crm_estimate_model->soft_delete($id);
         $this->audit->log('admin', $this->admin['id'], 'estimate.delete', 'estimate', (int) $id, array('es' => $est['es_number']));
         $this->flash('success', $est['es_number'].' removed.');
