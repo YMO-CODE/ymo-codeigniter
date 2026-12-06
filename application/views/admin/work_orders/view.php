@@ -512,13 +512,20 @@ $ro = html_escape($wo['ro_number']);
     <div class="modal-header border-0"><div><h5 class="modal-title fw-bold mb-0">Status timeline</h5><div class="small">Work order · #<?= html_escape($wo['ro_number']); ?></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
     <div class="modal-body pt-0">
         <ul class="ok-tl">
-            <?php foreach ($status_log as $e): $ic = $tlico($e); ?>
+            <?php
+            // One list in time order: work-order events plus the creation of each linked estimate.
+            $tl_items = array();
+            foreach ($status_log as $i => $e) { $tl_items[] = array('t' => strtotime($e['created_at']), 'i' => $i, 'k' => 'log', 'e' => $e); }
+            foreach ($es_list as $i => $e) { $tl_items[] = array('t' => strtotime($e['created_at']), 'i' => 10000 + $i, 'k' => 'es', 'e' => $e); }
+            usort($tl_items, function ($x, $y) { return $x['t'] === $y['t'] ? $x['i'] - $y['i'] : $x['t'] - $y['t']; });
+            foreach ($tl_items as $it): $e = $it['e']; ?>
+            <?php if ($it['k'] === 'log'): $ic = $tlico($e); ?>
             <li><span class="ok-tli" style="background:<?= $ic[1]; ?>"><span class="mi"><?= $ic[0]; ?></span></span>
                 <div><div class="ok-tlt"><?= $ic[2]; ?></div><div class="ok-tls"><?= html_escape($e['detail']); ?> · <?= html_escape(date('D - d M Y h:i A', strtotime($e['created_at']))); ?><?= !empty($e['tech_name']) ? ' by '.html_escape($e['tech_name']) : (!empty($e['admin_name']) ? ' by '.html_escape($e['admin_name']) : ''); ?></div></div></li>
-            <?php endforeach; ?>
-            <?php foreach ($es_list as $e): ?>
+            <?php else: ?>
             <li><span class="ok-tli" style="background:#e53935"><span class="mi">calculate</span></span>
-                <div><div class="ok-tlt"><a href="<?= admin_url('estimates/'.(int) $e['id']); ?>">Estimate <?= html_escape($e['es_number']); ?></a></div><div class="ok-tls"><?= Crm_estimate_model::STATUSES[$e['status']] ?? $e['status']; ?> · created <?= html_escape(date('D - d M Y h:i A', strtotime($e['created_at']))); ?><?= $e['created_by_name'] ? ' by '.html_escape($e['created_by_name']) : ''; ?></div></div></li>
+                <div><div class="ok-tlt"><a href="<?= admin_url('estimates/'.(int) $e['id']); ?>">Estimate <?= html_escape($e['es_number']); ?> created</a></div><div class="ok-tls">Now <?= html_escape(strtolower(Crm_estimate_model::STATUSES[$e['status']] ?? $e['status'])); ?> · <?= html_escape(date('D - d M Y h:i A', strtotime($e['created_at']))); ?><?= $e['created_by_name'] ? ' by '.html_escape($e['created_by_name']) : ''; ?></div></div></li>
+            <?php endif; ?>
             <?php endforeach; ?>
         </ul>
     </div>
