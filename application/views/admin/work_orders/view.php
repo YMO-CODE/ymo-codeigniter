@@ -72,7 +72,7 @@ $tlico = function ($e) use ($S) {
 </div>
 
 <!-- Status (+ invoice) -->
-<div class="okc p-0 overflow-hidden">
+<div class="okc p-0 ok-stcard">
     <div class="ok-status p-3">
         <span class="mi ok-sico" style="color:<?= $st_view[$st][1]; ?>"><?= $st_view[$st][0]; ?></span>
         <div class="flex-grow-1">

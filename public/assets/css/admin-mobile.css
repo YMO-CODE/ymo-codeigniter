@@ -230,6 +230,13 @@
 .ok-s-sent { color: #1565c0; } .ok-s-refused { color: #e53935; } .ok-s-approved { color: #2e7d32; } .ok-s-converted { color: #00897b; }
 .ok-inv { display: flex; align-items: center; gap: .85rem; background: #dfe8f6; border-radius: .9rem; padding: .85rem 1rem; margin-top: .6rem; text-decoration: none; color: inherit; }
 .ok-inv .mi { color: #1f4fbf; }
+/* Status card: no overflow clipping so the invoice menu can open; round the corners per child instead. */
+.ok-stcard { overflow: visible; }
+.ok-stcard > :first-child { border-radius: 1rem 1rem 0 0; }
+.ok-stcard > :last-child { border-radius: 0 0 1rem 1rem !important; }
+.ok-stcard > :only-child { border-radius: 1rem !important; }
+.ok-stcard .ok-inv .flex-grow-1 { min-width: 0; }
+.ok-stcard .dropdown-menu { z-index: 1030; }
 .ok-sel { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .6rem; }
 .ok-out { position: relative; border: 1px solid #8f969c; border-radius: 6px; background: #fff; min-height: 3.4rem; display: flex; align-items: center; }
 .ok-out > label { position: absolute; top: -.55rem; left: .55rem; background: #fff; padding: 0 .3rem; font-size: .76rem; color: #555; line-height: 1.1; }
@@ -243,8 +250,8 @@
 .ok-cust .ok-cc { font-size: .9rem; color: #3c4043; line-height: 1.4; }
 .ok-chips { display: flex; gap: .55rem; margin: .9rem 0 .3rem; overflow-x: auto; scrollbar-width: none; }
 .ok-chips::-webkit-scrollbar { display: none; }
-.ok-chips a { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid; border-radius: 2rem; padding: .45rem 1.1rem; font-weight: 600; text-decoration: none; font-size: .95rem; }
-.ok-chips .mi { font-size: 1.2rem; }
+.ok-chips a { flex: 1 1 auto; justify-content: center; white-space: nowrap; display: inline-flex; align-items: center; gap: .3rem; border: 1.5px solid; border-radius: 2rem; padding: .4rem .6rem; font-weight: 600; text-decoration: none; font-size: .9rem; }
+.ok-chips .mi { font-size: 1.1rem; }
 .ok-chips .c-call { color: #1565c0; } .ok-chips .c-sms { color: #e6a100; } .ok-chips .c-wa { color: #2e7d32; }
 .ok-kv { display: flex; align-items: flex-start; gap: .5rem; padding: .55rem 0; }
 .ok-kv .ok-kvg { display: flex; flex-wrap: wrap; gap: .25rem 1.6rem; flex: 1 1 auto; }
