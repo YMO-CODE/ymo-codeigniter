@@ -23,6 +23,7 @@ class Leads extends Crm_Controller
     public function index()
     {
         $this->require_perm('leads.view');
+        $this->crm_lead_model->ensure_columns();
 
         $perPage = (int) $this->config->item('admin_per_page');
         $page    = max(1, (int) $this->input->get('page'));
@@ -74,6 +75,7 @@ class Leads extends Crm_Controller
             'title'        => $source_label ? $source_label.' leads' : 'Leads',
             'counts'       => $this->crm_lead_model->stage_counts(array_diff_key($tab_filters, array('board' => 1))),
             'rows'         => $result['rows'],
+            'car_makes'    => array_values(array_unique(array_values($this->crm_lead_model->make_aliases()))),
             'total'        => $result['total'],
             'page'         => $page,
             'pages'        => max(1, (int) ceil($result['total'] / $perPage)),
@@ -123,6 +125,7 @@ class Leads extends Crm_Controller
             'title'   => 'New lead',
             'lead'    => NULL,
             'sources' => $this->crm_lead_model->list_sources(),
+            'car_makes' => array_values(array_unique(array_values($this->crm_lead_model->make_aliases()))),
             'admins'  => $this->admin_model->list_active(),
         ));
     }
@@ -141,6 +144,7 @@ class Leads extends Crm_Controller
             'title'   => 'Edit lead',
             'lead'    => $lead,
             'sources' => $this->crm_lead_model->list_sources(),
+            'car_makes' => array_values(array_unique(array_values($this->crm_lead_model->make_aliases()))),
             'admins'  => $this->admin_model->list_active(),
         ));
     }
@@ -371,7 +375,7 @@ class Leads extends Crm_Controller
             $to = 'contacted';
         }
         if ($to && $to !== $lead['stage']) {
-            $this->crm_lead_model->set_stage($id, $to, $outcome === 'lost' ? $lost_reason : NULL);
+            $this->crm_lead_model->set_stage($id, $to, $outcome === 'lost' ? $lost_reason : NULL, $outcome === 'lost' ? $note : NULL);
         } else {
             $this->crm_lead_model->update($id, array());
         }
@@ -406,6 +410,83 @@ class Leads extends Crm_Controller
     }
 
     /** Quick stage change (board / dropdown). */
+    /** POST (AJAX): edit Location / car make / car model from the leads list. Returns JSON. */
+    public function details($id)
+    {
+        $this->require_perm('leads.edit');
+        $this->crm_lead_model->ensure_columns();
+        $lead = $this->crm_lead_model->find($id);
+        $out = function (array $d) {
+            $d['csrf'] = $this->security->get_csrf_hash();
+            $this->output->set_content_type('application/json')->set_output(json_encode($d));
+        };
+        if (!$lead || $this->input->method() !== 'post') {
+            return $out(array('ok' => FALSE, 'error' => 'Lead not found.'));
+        }
+        $limits = array('address' => array('Location', 255), 'car_make' => array('Make', 60), 'car_model' => array('Model', 80));
+        $patch = array();
+        $changes = array();
+        foreach ($limits as $k => $meta) {
+            $v = $this->input->post($k);
+            if ($v === NULL) { continue; }
+            $v = trim(preg_replace('/\s+/', ' ', (string) $v));
+            if (mb_strlen($v) > $meta[1]) {
+                return $out(array('ok' => FALSE, 'error' => $meta[0].' is too long.'));
+            }
+            if ($v !== trim((string) ($lead[$k] ?? ''))) {
+                $patch[$k] = $v !== '' ? $v : NULL;
+                $changes[] = $meta[0].': '.($v !== '' ? $v : '(cleared)');
+            }
+        }
+        if ($patch) {
+            if (array_key_exists('car_make', $patch) || array_key_exists('car_model', $patch)) {
+                $mk = array_key_exists('car_make', $patch) ? $patch['car_make'] : ($lead['car_make'] ?? '');
+                $md = array_key_exists('car_model', $patch) ? $patch['car_model'] : ($lead['car_model'] ?? '');
+                $patch['car_type'] = Crm_lead_model::car_text($mk, $md) ?: NULL;
+            }
+            $this->crm_lead_model->update($id, $patch);
+            $this->crm_lead_activity_model->add($id, $this->admin['id'], 'system', 'Details edited: '.implode('; ', $changes));
+            $this->audit->log('admin', $this->admin['id'], 'crm.lead.details', 'crm_lead', $id, array_keys($patch));
+        }
+        return $out(array('ok' => TRUE));
+    }
+
+    /** POST (AJAX): edit why a lost lead was lost, from the Lost list. Returns JSON. */
+    public function lost_reason($id)
+    {
+        $this->require_perm('leads.edit');
+        $lead = $this->crm_lead_model->find($id);
+        $out = function (array $d) {
+            $d['csrf'] = $this->security->get_csrf_hash();
+            $this->output->set_content_type('application/json')->set_output(json_encode($d));
+        };
+        if (!$lead || $this->input->method() !== 'post') {
+            return $out(array('ok' => FALSE, 'error' => 'Lead not found.'));
+        }
+        if ($lead['stage'] !== 'lost') {
+            return $out(array('ok' => FALSE, 'error' => 'This lead is not marked lost.'));
+        }
+        $reasons = crm_lead_lost_reasons();
+        $reason = $this->input->post('lost_reason');
+        $note = $this->input->post('lost_note');
+        if ($reason !== NULL && !isset($reasons[$reason])) {
+            return $out(array('ok' => FALSE, 'error' => 'Pick a reason from the list.'));
+        }
+        $this->crm_lead_model->set_lost_reason($id, $reason, $note);
+        $changes = array();
+        if ($reason !== NULL && $reason !== (string) $lead['lost_reason']) {
+            $changes[] = 'reason '.($reasons[$lead['lost_reason']] ?? '-').' → '.$reasons[$reason];
+        }
+        if ($note !== NULL && trim($note) !== trim((string) ($lead['lost_note'] ?? ''))) {
+            $changes[] = 'detail: '.(trim($note) !== '' ? mb_substr(trim($note), 0, 200) : '(cleared)');
+        }
+        if ($changes) {
+            $this->crm_lead_activity_model->add($id, $this->admin['id'], 'system', 'Lost '.implode('; ', $changes));
+            $this->audit->log('admin', $this->admin['id'], 'crm.lead.lost_reason', 'crm_lead', $id, array('reason' => $reason));
+        }
+        return $out(array('ok' => TRUE));
+    }
+
     public function update_stage($id)
     {
         $this->require_perm('leads.edit');
@@ -505,6 +586,7 @@ class Leads extends Crm_Controller
                 'title'   => 'New lead',
                 'lead'    => NULL,
                 'sources' => $this->crm_lead_model->list_sources(),
+            'car_makes' => array_values(array_unique(array_values($this->crm_lead_model->make_aliases()))),
                 'admins'  => $this->admin_model->list_active(),
             ));
             return;
@@ -532,6 +614,7 @@ class Leads extends Crm_Controller
                 'title'   => 'Edit lead',
                 'lead'    => $lead,
                 'sources' => $this->crm_lead_model->list_sources(),
+            'car_makes' => array_values(array_unique(array_values($this->crm_lead_model->make_aliases()))),
                 'admins'  => $this->admin_model->list_active(),
             ));
             return;
@@ -563,7 +646,8 @@ class Leads extends Crm_Controller
         $this->form_validation->set_rules('email', 'Email', 'trim|valid_email|max_length[180]');
         $this->form_validation->set_rules('company', 'Workshop', 'trim|max_length[120]');
         $this->form_validation->set_rules('address', 'Address', 'trim|max_length[255]');
-        $this->form_validation->set_rules('car_type', 'Car type', 'trim|max_length[120]');
+        $this->form_validation->set_rules('car_make', 'Car make', 'trim|max_length[60]');
+        $this->form_validation->set_rules('car_model', 'Car model', 'trim|max_length[80]');
         $this->form_validation->set_rules('source_id', 'Source', 'required|integer');
         $stage_list = implode(',', array_keys(crm_lead_stages()));
         $this->form_validation->set_rules('stage', 'Stage', 'in_list['.$stage_list.']');
@@ -578,6 +662,7 @@ class Leads extends Crm_Controller
     {
         $stage = $this->input->post('stage') ?: 'new';
         $follow = trim(str_replace('T', ' ', (string) $this->input->post('next_follow_up_at')));
+        $this->crm_lead_model->ensure_columns();
         $payload = array(
             'source_id' => (int) $this->input->post('source_id'),
             'name'      => $this->input->post('name'),
@@ -585,13 +670,15 @@ class Leads extends Crm_Controller
             'email'     => strtolower(trim((string) $this->input->post('email'))),
             'company'   => $this->input->post('company') ?: NULL,
             'address'   => trim((string) $this->input->post('address')) ?: NULL,
-            'car_type'  => trim((string) $this->input->post('car_type')) ?: NULL,
+            'car_make'  => trim((string) $this->input->post('car_make')) ?: NULL,
+            'car_model' => trim((string) $this->input->post('car_model')) ?: NULL,
             'message'   => $this->input->post('message') ?: NULL,
             'stage'     => $stage,
             'lost_reason' => $stage === 'lost' ? ($this->input->post('lost_reason') ?: 'other') : NULL,
             'priority'  => (int) $this->input->post('priority'),
             'next_follow_up_at' => $follow !== '' && strtotime($follow) ? date('Y-m-d H:i:s', strtotime($follow)) : NULL,
         );
+        $payload['car_type'] = Crm_lead_model::car_text($payload['car_make'], $payload['car_model']) ?: NULL;
         if (crm_can('leads.assign')) {
             $assignee = (int) $this->input->post('assigned_to');
             $payload['assigned_to'] = $assignee > 0 ? $assignee : NULL;

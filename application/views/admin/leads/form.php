@@ -74,16 +74,31 @@ $action  = $is_edit ? admin_url('leads/'.$lead['id'].'/edit') : admin_url('leads
                         <div class="form-floating">
                             <input class="form-control" id="ld_address" name="address" placeholder=" "
                                    value="<?= html_escape(set_value('address', $lead ? crm_lead_field($lead, 'address') : '')); ?>">
-                            <label for="ld_address">Address</label>
+                            <label for="ld_address">Location (area, city)</label>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <?php
+                    $ld_make = $lead['car_make'] ?? '';
+                    $ld_model = $lead['car_model'] ?? '';
+                    if ($lead && $ld_make === '' && $ld_model === '' && crm_lead_field($lead, 'car_type') !== '') {
+                        list($ld_make, $ld_model) = $this->crm_lead_model->split_car(crm_lead_field($lead, 'car_type'));
+                    }
+                    ?>
+                    <div class="col-6 col-md-3">
                         <div class="form-floating">
-                            <input class="form-control" id="ld_car_type" name="car_type" placeholder=" "
-                                   value="<?= html_escape(set_value('car_type', $lead ? crm_lead_field($lead, 'car_type') : '')); ?>">
-                            <label for="ld_car_type">Car type</label>
+                            <input class="form-control" id="ld_car_make" name="car_make" placeholder=" " list="ld_makes" autocomplete="off"
+                                   value="<?= html_escape(set_value('car_make', $ld_make)); ?>">
+                            <label for="ld_car_make">Car make</label>
                         </div>
                     </div>
+                    <div class="col-6 col-md-3">
+                        <div class="form-floating">
+                            <input class="form-control" id="ld_car_model" name="car_model" placeholder=" "
+                                   value="<?= html_escape(set_value('car_model', $ld_model)); ?>">
+                            <label for="ld_car_model">Car model</label>
+                        </div>
+                    </div>
+                    <datalist id="ld_makes"><?php foreach (($car_makes ?? array()) as $mk): ?><option value="<?= html_escape($mk); ?>"><?php endforeach; ?></datalist>
                     <?php if (crm_can('leads.assign')): ?>
                     <div class="col-md-6">
                         <div class="form-floating">

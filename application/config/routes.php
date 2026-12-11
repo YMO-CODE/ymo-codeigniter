@@ -177,6 +177,8 @@ if (ymo_is_admin_host_request()) {
     $route['leads/(:num)/send-chat']           = 'admin/leads/send_chat/$1';
     $route['leads/(:num)/log'] = 'admin/leads/log_call/$1';
     $route['leads/(:num)/stage']               = 'admin/leads/update_stage/$1';
+    $route['leads/(:num)/lost-reason'] = 'admin/leads/lost_reason/$1';
+    $route['leads/(:num)/details'] = 'admin/leads/details/$1';
     $route['leads/(:num)/archive']             = 'admin/leads/archive/$1';
     $route['leads/(:num)/convert']             = 'admin/leads/convert/$1';
 
@@ -392,6 +394,8 @@ if (ymo_is_admin_host_request()) {
     $route['admin/leads/(:num)/send-chat']     = 'admin/leads/send_chat/$1';
     $route['admin/leads/(:num)/log'] = 'admin/leads/log_call/$1';
     $route['admin/leads/(:num)/stage']         = 'admin/leads/update_stage/$1';
+    $route['admin/leads/(:num)/lost-reason'] = 'admin/leads/lost_reason/$1';
+    $route['admin/leads/(:num)/details'] = 'admin/leads/details/$1';
     $route['admin/leads/(:num)/archive']       = 'admin/leads/archive/$1';
     $route['admin/leads/(:num)/convert']       = 'admin/leads/convert/$1';
     $route['admin/tasks']                      = 'admin/tasks/index';
@@ -747,6 +751,8 @@ if (ymo_is_admin_host_request()) {
     $route['admin/leads/(:num)/send-chat'] = 'admin/leads/send_chat/$1';
     $route['admin/leads/(:num)/log'] = 'admin/leads/log_call/$1';
     $route['admin/leads/(:num)/stage'] = 'admin/leads/update_stage/$1';
+    $route['admin/leads/(:num)/lost-reason'] = 'admin/leads/lost_reason/$1';
+    $route['admin/leads/(:num)/details'] = 'admin/leads/details/$1';
     $route['admin/leads/(:num)/archive'] = 'admin/leads/archive/$1';
     $route['admin/leads/(:num)/convert'] = 'admin/leads/convert/$1';
     $route['admin/tasks'] = 'admin/tasks/index';

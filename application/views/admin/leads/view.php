@@ -6,7 +6,7 @@ $wa         = crm_wa_link($lead['mobile']);
 $reasons    = crm_lead_lost_reasons();
 $outcomes   = crm_lead_call_outcomes();
 $lead_address  = crm_lead_field($lead, 'address');
-$lead_car_type = crm_lead_field($lead, 'car_type');
+$lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) ?: crm_lead_field($lead, 'car_type');
 ?>
 <a href="<?= admin_url('leads'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span>All leads</a>
 
@@ -168,7 +168,7 @@ $lead_car_type = crm_lead_field($lead, 'car_type');
         <div class="ymo-card mb-3">
             <h6 class="mb-2"><span class="mi mi-sm mi-leading">description</span>Enquiry</h6>
             <?php if ($lead_car_type): ?><p class="small mb-1"><span class="ymo-muted">Car:</span> <?= html_escape($lead_car_type); ?></p><?php endif; ?>
-            <?php if ($lead_address): ?><p class="small mb-1"><span class="ymo-muted">Area:</span> <?= html_escape($lead_address); ?></p><?php endif; ?>
+            <?php if ($lead_address): ?><p class="small mb-1"><span class="ymo-muted">Location:</span> <?= html_escape($lead_address); ?></p><?php endif; ?>
             <?php if ($lead['company']): ?><p class="small mb-1"><span class="ymo-muted">Workshop:</span> <?= html_escape($lead['company']); ?></p><?php endif; ?>
             <?php if (!empty($lead['message'])): ?><p class="small mb-0" style="white-space:pre-wrap"><?= html_escape($lead['message']); ?></p><?php endif; ?>
         </div>

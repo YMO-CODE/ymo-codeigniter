@@ -234,13 +234,133 @@ class Crm_lead_model extends CI_Model
     /**
      * Move a lead to a stage; keeps the legacy status column in sync.
      */
-    public function set_stage($id, $stage, $lost_reason = NULL)
+    /** Adds crm_leads.lost_note, car_make and car_model if missing (and fills make/model from old car text). */
+    public function ensure_lost_note()
     {
+        static $done = FALSE;
+        if (!$done) {
+            $done = TRUE;
+            if (!$this->db->field_exists('lost_note', self::TABLE)) {
+                $this->db->query('ALTER TABLE `'.self::TABLE.'` ADD COLUMN `lost_note` VARCHAR(500) NULL AFTER `lost_reason`');
+            }
+            if (!$this->db->field_exists('car_make', self::TABLE) && $this->db->field_exists('car_type', self::TABLE)) {
+                $this->db->query('ALTER TABLE `'.self::TABLE.'` ADD COLUMN `car_make` VARCHAR(60) NULL AFTER `car_type`, ADD COLUMN `car_model` VARCHAR(80) NULL AFTER `car_make`');
+                // One-time: split the old free-text car into make + model.
+                $rows = $this->db->select('id, car_type')->where("car_type IS NOT NULL AND car_type <> ''", NULL, FALSE)
+                    ->limit(20000)->get(self::TABLE)->result_array();
+                foreach ($rows as $r) {
+                    list($mk, $md) = $this->split_car($r['car_type']);
+                    if ($mk !== '' || $md !== '') {
+                        $this->db->where('id', (int) $r['id'])->update(self::TABLE, array('car_make' => $mk ?: NULL, 'car_model' => $md ?: NULL));
+                    }
+                }
+            }
+        }
+        return TRUE;
+    }
+
+    /** Same as ensure_lost_note(): all optional lead columns. */
+    public function ensure_columns()
+    {
+        return $this->ensure_lost_note();
+    }
+
+    /** Car brands we know: vehicle_makes plus common spellings, longest first. name => canonical make. */
+    public function make_aliases()
+    {
+        static $map = NULL;
+        if ($map !== NULL) {
+            return $map;
+        }
+        $map = array();
+        if ($this->db->table_exists('vehicle_makes')) {
+            foreach ($this->db->select('name')->get('vehicle_makes')->result_array() as $m) {
+                $n = trim((string) $m['name']);
+                if ($n !== '') { $map[strtolower($n)] = $n; }
+            }
+        }
+        $canon = function ($want) use ($map) {
+            foreach ($map as $n) { if (stripos($n, $want) === 0) { return $n; } }
+            return $want;
+        };
+        $extra = array(
+            'maruti suzuki' => 'Maruti', 'maruti' => 'Maruti', 'suzuki' => 'Maruti', 'hyundai' => 'Hyundai', 'honda' => 'Honda',
+            'tata' => 'Tata', 'mahindra' => 'Mahindra', 'toyota' => 'Toyota', 'kia' => 'Kia', 'mg' => 'MG', 'morris garages' => 'MG',
+            'volkswagen' => 'Volkswagen', 'vw' => 'Volkswagen', 'skoda' => 'Skoda', 'renault' => 'Renault', 'nissan' => 'Nissan',
+            'ford' => 'Ford', 'mercedes benz' => 'Mercedes', 'mercedes-benz' => 'Mercedes', 'mercedes' => 'Mercedes', 'merc' => 'Mercedes',
+            'bmw' => 'BMW', 'audi' => 'Audi', 'jeep' => 'Jeep', 'fiat' => 'Fiat', 'chevrolet' => 'Chevrolet', 'citroen' => 'Citroen',
+            'volvo' => 'Volvo', 'jaguar' => 'Jaguar', 'land rover' => 'Land Rover', 'lexus' => 'Lexus', 'byd' => 'BYD', 'datsun' => 'Datsun',
+        );
+        foreach ($extra as $k => $v) {
+            if (!isset($map[$k])) { $map[$k] = $canon($v); }
+        }
+        uksort($map, function ($a, $b) { return strlen($b) - strlen($a); });
+        return $map;
+    }
+
+    /** "Maruti Suzuki Swift VXI" => array('Maruti', 'Swift VXI'). Unknown brand => array('', text). */
+    public function split_car($text)
+    {
+        $t = trim(preg_replace('/\s+/', ' ', (string) $text));
+        if ($t === '') {
+            return array('', '');
+        }
+        foreach ($this->make_aliases() as $alias => $make) {
+            if (preg_match('/^'.preg_quote($alias, '/').'(?=$|[\s,\-\/])/i', $t)) {
+                $model = trim(substr($t, strlen($alias)), " ,-/");
+                return array($make, $model);
+            }
+        }
+        return array('', $t);
+    }
+
+    /** A car brand named anywhere in free text (chat message), or ''. */
+    public function make_in_text($text)
+    {
+        $t = ' '.strtolower((string) $text).' ';
+        foreach ($this->make_aliases() as $alias => $make) {
+            if (strlen($alias) < 3 && $alias !== 'mg') { continue; }
+            if (preg_match('/[^a-z0-9]'.preg_quote($alias, '/').'[^a-z0-9]/', $t)) {
+                return $make;
+            }
+        }
+        return '';
+    }
+
+    /** car_type text kept in step with make + model (bookings and search read car_type). */
+    public static function car_text($make, $model)
+    {
+        return trim(trim((string) $make).' '.trim((string) $model));
+    }
+
+    /** Change why a lost lead was lost (reason code from crm_lead_lost_reasons() and/or detail note). */
+    public function set_lost_reason($id, $reason = NULL, $note = NULL)
+    {
+        $this->ensure_lost_note();
+        $patch = array();
+        if ($reason !== NULL) {
+            $patch['lost_reason'] = $reason;
+        }
+        if ($note !== NULL) {
+            $note = trim($note);
+            $patch['lost_note'] = $note !== '' ? mb_substr($note, 0, 500) : NULL;
+        }
+        if ($patch) {
+            $this->update($id, $patch);
+        }
+    }
+
+    public function set_stage($id, $stage, $lost_reason = NULL, $lost_note = NULL)
+    {
+        $this->ensure_lost_note();
         $patch = array('stage' => $stage);
         if ($stage === 'lost') {
             $patch['lost_reason'] = $lost_reason ?: 'other';
+            $lost_note = trim((string) $lost_note);
+            $patch['lost_note'] = $lost_note !== '' ? mb_substr($lost_note, 0, 500) : NULL;
         } else {
             $patch['lost_reason'] = NULL;
+            $patch['lost_note'] = NULL;
         }
         if (in_array($stage, array('booked', 'lost'), TRUE)) {
             $patch['next_follow_up_at'] = NULL;
@@ -386,7 +506,9 @@ class Crm_lead_model extends CI_Model
             'created_at'        => date('Y-m-d H:i:s'),
             'updated_at'        => date('Y-m-d H:i:s'),
         );
+        $this->ensure_columns();
         $payload = $this->_apply_raw_address_car($payload, $fields['raw'] ?? NULL);
+        $payload = $this->_apply_car_make_model($payload, $fields);
         $payload = $this->_apply_ad_click($payload, $fields['raw'] ?? NULL);
         $payload = $this->_filter_known_columns($payload);
         $this->db->insert(self::TABLE, $payload);
@@ -486,6 +608,38 @@ class Crm_lead_model extends CI_Model
                 $ts = strtotime(str_replace('T', ' ', $v));
                 $payload['next_follow_up_at'] = $ts ? date('Y-m-d H:i:s', $ts) : NULL;
             }
+        }
+        return $payload;
+    }
+
+    /** Fill car_make / car_model from form fields, car text or (chats) a brand named in the message. */
+    protected function _apply_car_make_model(array $payload, array $fields)
+    {
+        $raw = is_array($fields['raw'] ?? NULL) ? $fields['raw'] : array();
+        $make = trim((string) ($fields['car_make'] ?? $raw['make_name'] ?? $raw['make'] ?? $raw['brand'] ?? $raw['car_brand'] ?? ''));
+        $model = trim((string) ($fields['car_model'] ?? $raw['variant'] ?? $raw['model'] ?? $raw['model_name'] ?? $raw['car_model'] ?? ''));
+        // Meta lead form answers: field names that mention brand / model.
+        foreach (($raw['field_data'] ?? array()) as $f) {
+            $n = strtolower((string) ($f['name'] ?? '')); $v = trim((string) ($f['values'][0] ?? ''));
+            if ($v === '') { continue; }
+            if ($make === '' && preg_match('/brand|make|manufacturer/', $n)) { $make = $v; }
+            elseif ($model === '' && preg_match('/model|car|vehicle/', $n)) { $model = $v; }
+            elseif (empty($payload['address']) && preg_match('/area|locality|location|city|pincode/', $n)) { $payload['address'] = $v; }
+        }
+        if ($make !== '') {
+            list($mk, $rest) = $this->split_car($make.' '.$model);
+            $make = $mk !== '' ? $mk : $make;
+            $model = $mk !== '' ? $rest : $model;
+        } elseif ($model !== '' || !empty($payload['car_type'])) {
+            list($make, $model) = $this->split_car($model !== '' ? $model : $payload['car_type']);
+        }
+        if ($make === '' && !empty($fields['message'])) {
+            $make = $this->make_in_text($fields['message']);
+        }
+        if ($make !== '') { $payload['car_make'] = mb_substr($make, 0, 60); }
+        if ($model !== '') { $payload['car_model'] = mb_substr($model, 0, 80); }
+        if (empty($payload['car_type']) && ($make !== '' || $model !== '')) {
+            $payload['car_type'] = mb_substr(self::car_text($make, $model), 0, 120);
         }
         return $payload;
     }
@@ -613,8 +767,9 @@ class Crm_lead_model extends CI_Model
         if ($email !== '' && trim((string) $open['email']) === '') {
             $patch['email'] = $email;
         }
-        $extra = $this->_apply_raw_address_car(array(), $fields['raw'] ?? NULL);
-        foreach (array('address', 'car_type') as $k) {
+        $this->ensure_columns();
+        $extra = $this->_apply_car_make_model($this->_apply_raw_address_car(array(), $fields['raw'] ?? NULL), $fields);
+        foreach (array('address', 'car_type', 'car_make', 'car_model') as $k) {
             if (!empty($extra[$k]) && trim((string) ($open[$k] ?? '')) === '') {
                 $patch[$k] = $extra[$k];
             }
