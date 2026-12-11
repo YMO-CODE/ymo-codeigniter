@@ -442,13 +442,18 @@ class Leads extends Crm_Controller
             if (array_key_exists('car_make', $patch) || array_key_exists('car_model', $patch)) {
                 $mk = array_key_exists('car_make', $patch) ? $patch['car_make'] : ($lead['car_make'] ?? '');
                 $md = array_key_exists('car_model', $patch) ? $patch['car_model'] : ($lead['car_model'] ?? '');
+                list($mk, $md) = $this->crm_lead_model->normalize_make_model($mk, $md);
+                $patch['car_make'] = $mk !== '' ? $mk : NULL;
+                $patch['car_model'] = $md !== '' ? $md : NULL;
                 $patch['car_type'] = Crm_lead_model::car_text($mk, $md) ?: NULL;
             }
             $this->crm_lead_model->update($id, $patch);
             $this->crm_lead_activity_model->add($id, $this->admin['id'], 'system', 'Details edited: '.implode('; ', $changes));
             $this->audit->log('admin', $this->admin['id'], 'crm.lead.details', 'crm_lead', $id, array_keys($patch));
         }
-        return $out(array('ok' => TRUE));
+        $saved = $this->crm_lead_model->find($id);
+        return $out(array('ok' => TRUE, 'address' => (string) ($saved['address'] ?? ''),
+            'car_make' => (string) ($saved['car_make'] ?? ''), 'car_model' => (string) ($saved['car_model'] ?? '')));
     }
 
     /** POST (AJAX): edit why a lost lead was lost, from the Lost list. Returns JSON. */

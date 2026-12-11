@@ -192,7 +192,7 @@ $can_edit_details = crm_can('leads.edit');
         Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
         fetch(base + id + '/details', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
-            .then(function (d) { if (d.csrf) { csrfHash = d.csrf; } done(d.ok, d.error); })
+            .then(function (d) { if (d.csrf) { csrfHash = d.csrf; } done(d.ok, d.error, d); })
             .catch(function () { done(false, 'Could not save. Reload and try again.'); });
     }
     function showCell(td) {
@@ -230,9 +230,10 @@ $can_edit_details = crm_can('leads.edit');
             });
             if (!saveIt || !changed) { box.remove(); showCell(td); return; }
             st.textContent = 'Saving…';
-            postDetails(td.dataset.id, data, function (ok, err) {
+            postDetails(td.dataset.id, data, function (ok, err, d) {
                 if (!ok) { st.textContent = err || 'Could not save'; st.className = 'text-danger'; closing = false; return; }
-                if (car) { td.dataset.make = data.car_make; td.dataset.model = data.car_model; } else { td.dataset.v = data.address; }
+                // Show what the server actually saved (it may split "Hyundai i10" into make + model).
+                if (car) { td.dataset.make = d.car_make; td.dataset.model = d.car_model; } else { td.dataset.v = d.address; }
                 box.remove(); showCell(td);
             });
         }

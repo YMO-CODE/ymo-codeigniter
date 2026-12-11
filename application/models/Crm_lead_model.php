@@ -234,25 +234,92 @@ class Crm_lead_model extends CI_Model
     /**
      * Move a lead to a stage; keeps the legacy status column in sync.
      */
-    /** Adds crm_leads.lost_note, car_make and car_model if missing (and fills make/model from old car text). */
+    /**
+     * Adds the optional lead columns if missing: address, car_type (older migration v4, not on every
+     * install), car_make, car_model, lost_reason, lost_note. Fills make/model from old car text once.
+     */
     public function ensure_lost_note()
     {
         static $done = FALSE;
-        if (!$done) {
-            $done = TRUE;
-            if (!$this->db->field_exists('lost_note', self::TABLE)) {
-                $this->db->query('ALTER TABLE `'.self::TABLE.'` ADD COLUMN `lost_note` VARCHAR(500) NULL AFTER `lost_reason`');
+        if ($done || !$this->db->table_exists(self::TABLE)) {
+            return TRUE;
+        }
+        $done = TRUE;
+        $t = '`'.self::TABLE.'`';
+        $have = array_flip($this->db->list_fields(self::TABLE));
+        $added = array();
+        $want = array(
+            'address'     => 'VARCHAR(255) NULL',
+            'car_type'    => 'VARCHAR(120) NULL',
+            'car_make'    => 'VARCHAR(60) NULL',
+            'car_model'   => 'VARCHAR(80) NULL',
+            'lost_reason' => 'VARCHAR(40) NULL',
+            'lost_note'   => 'VARCHAR(500) NULL',
+        );
+        foreach ($want as $col => $def) {
+            if (!isset($have[$col])) {
+                if ($this->db->query('ALTER TABLE '.$t.' ADD COLUMN `'.$col.'` '.$def)) {
+                    $added[$col] = TRUE;
+                    $have[$col] = TRUE;
+                } else {
+                    log_message('error', '[crm_lead] could not add column '.$col);
+                }
             }
-            if (!$this->db->field_exists('car_make', self::TABLE) && $this->db->field_exists('car_type', self::TABLE)) {
-                $this->db->query('ALTER TABLE `'.self::TABLE.'` ADD COLUMN `car_make` VARCHAR(60) NULL AFTER `car_type`, ADD COLUMN `car_model` VARCHAR(80) NULL AFTER `car_make`');
-                // One-time: split the old free-text car into make + model.
-                $rows = $this->db->select('id, car_type')->where("car_type IS NOT NULL AND car_type <> ''", NULL, FALSE)
-                    ->limit(20000)->get(self::TABLE)->result_array();
-                foreach ($rows as $r) {
-                    list($mk, $md) = $this->split_car($r['car_type']);
-                    if ($mk !== '' || $md !== '') {
-                        $this->db->where('id', (int) $r['id'])->update(self::TABLE, array('car_make' => $mk ?: NULL, 'car_model' => $md ?: NULL));
+        }
+        if ($added) {
+            $this->_reset_column_cache();
+        }
+        // One-time fill for leads that came in before these columns existed (values were only in payload_json).
+        if (isset($added['address']) || isset($added['car_make'])) {
+            $rows = $this->db->select('id, payload_json'.(isset($have['car_type']) ? ', car_type' : ''))
+                ->where('deleted_at IS NULL', NULL, FALSE)->order_by('id', 'DESC')->limit(20000)
+                ->get(self::TABLE)->result_array();
+            foreach ($rows as $r) {
+                $patch = array();
+                $addr = crm_lead_field(array('payload_json' => $r['payload_json']), 'address');
+                if (isset($added['address']) && $addr !== '') {
+                    $patch['address'] = mb_substr($addr, 0, 255);
+                }
+                $car = trim((string) ($r['car_type'] ?? '')) ?: crm_lead_field(array('payload_json' => $r['payload_json']), 'car_type');
+                if ($car !== '') {
+                    if (isset($added['car_type']) || trim((string) ($r['car_type'] ?? '')) === '') {
+                        $patch['car_type'] = mb_substr($car, 0, 120);
                     }
+                    if (isset($added['car_make'])) {
+                        list($mk, $md) = $this->split_car($car);
+                        if ($mk !== '') { $patch['car_make'] = mb_substr($mk, 0, 60); }
+                        if ($md !== '') { $patch['car_model'] = mb_substr($md, 0, 80); }
+                    }
+                }
+                if ($patch) {
+                    $this->db->where('id', (int) $r['id'])->update(self::TABLE, $patch);
+                }
+            }
+            // Edits made from the list before the columns existed were only logged on the timeline: replay them.
+            if ($this->db->table_exists('crm_lead_activities')) {
+                $acts = $this->db->select('lead_id, body')->like('body', 'Details edited: ', 'after')
+                    ->order_by('id', 'ASC')->get('crm_lead_activities')->result_array();
+                $keys = array('Location' => 'address', 'Make' => 'car_make', 'Model' => 'car_model');
+                $final = array();
+                foreach ($acts as $a) {
+                    foreach (explode('; ', substr($a['body'], strlen('Details edited: '))) as $part) {
+                        $bits = explode(': ', $part, 2);
+                        if (count($bits) === 2 && isset($keys[$bits[0]])) {
+                            $final[(int) $a['lead_id']][$keys[$bits[0]]] = $bits[1] === '(cleared)' ? NULL : $bits[1];
+                        }
+                    }
+                }
+                foreach ($final as $lead_id => $patch) {
+                    if (array_key_exists('car_make', $patch) || array_key_exists('car_model', $patch)) {
+                        $cur = $this->db->select('car_make, car_model')->where('id', $lead_id)->get(self::TABLE)->row_array() ?: array();
+                        $mk = array_key_exists('car_make', $patch) ? $patch['car_make'] : ($cur['car_make'] ?? '');
+                        $md = array_key_exists('car_model', $patch) ? $patch['car_model'] : ($cur['car_model'] ?? '');
+                        list($mk, $md) = $this->normalize_make_model($mk, $md);
+                        $patch['car_make'] = $mk !== '' ? mb_substr($mk, 0, 60) : NULL;
+                        $patch['car_model'] = $md !== '' ? mb_substr($md, 0, 80) : NULL;
+                        $patch['car_type'] = self::car_text($mk, $md) ?: NULL;
+                    }
+                    $this->db->where('id', $lead_id)->update(self::TABLE, $patch);
                 }
             }
         }
@@ -325,6 +392,19 @@ class Crm_lead_model extends CI_Model
             }
         }
         return '';
+    }
+
+    /** "Hyundai - I10" typed in Make with no Model => array('Hyundai', 'I10'). Otherwise unchanged. */
+    public function normalize_make_model($make, $model)
+    {
+        $make = trim((string) $make); $model = trim((string) $model);
+        if ($make !== '' && $model === '') {
+            list($mk, $md) = $this->split_car($make);
+            if ($mk !== '' && $md !== '') {
+                return array($mk, $md);
+            }
+        }
+        return array($make, $model);
     }
 
     /** car_type text kept in step with make + model (bookings and search read car_type). */
@@ -818,9 +898,17 @@ class Crm_lead_model extends CI_Model
         }
     }
 
+    /** Column list used by _filter_known_columns(); cleared when ensure_lost_note() adds columns. */
+    protected $known_columns = NULL;
+
+    protected function _reset_column_cache()
+    {
+        $this->known_columns = NULL;
+    }
+
     protected function _filter_known_columns(array $payload)
     {
-        static $columns = NULL;
+        $columns = &$this->known_columns;
         if ($columns === NULL) {
             if (!$this->db->table_exists(self::TABLE)) {
                 $columns = array();
