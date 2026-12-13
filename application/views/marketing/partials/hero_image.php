@@ -14,6 +14,10 @@ if (strpos($raw, 'http://') !== 0 && strpos($raw, 'https://') !== 0 && strpos($r
     $raw = marketing_hero_image_url($raw);
 }
 $webp = function_exists('marketing_image_webp_url') ? marketing_image_webp_url($raw) : '';
+// Already a WebP (e.g. the home hero): use it as-is so the 768/1280 variants still get a srcset.
+if ($webp === '' && preg_match('/\.webp(\?|$)/i', (string) parse_url($raw, PHP_URL_PATH))) {
+    $webp = $raw;
+}
 $fallback = $raw;
 $display = $webp !== '' ? $webp : (function_exists('marketing_image_preferred_url') ? marketing_image_preferred_url($raw) : $raw);
 $responsive = ($priority && $webp !== '' && function_exists('marketing_image_responsive_srcset'))

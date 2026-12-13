@@ -3508,6 +3508,10 @@ if (!function_exists('marketing_lcp_preload_hints')) {
         return array(
             'mobile'  => $resp['mobile'],
             'desktop' => $resp['desktop'],
+            // Same srcset/sizes as the hero <img>, so the preload and the image pick the same file.
+            'srcset'  => $resp['srcset'],
+            'sizes'   => $resp['sizes'],
+            'src'     => $resp['src'],
             'type'    => 'image/webp',
         );
     }

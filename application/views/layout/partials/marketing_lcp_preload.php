@@ -11,6 +11,12 @@ if ($lcp_og !== '' && function_exists('marketing_lcp_preload_hints')) {
 if ($lcp_hints['mobile'] === '' && $lcp_hints['desktop'] === '') {
     return;
 }
+if (!empty($lcp_hints['srcset'])):
+?>
+<link rel="preload" as="image" href="<?= html_escape($lcp_hints['src']); ?>" imagesrcset="<?= html_escape($lcp_hints['srcset']); ?>" imagesizes="<?= html_escape($lcp_hints['sizes']); ?>" type="<?= html_escape($lcp_hints['type']); ?>" fetchpriority="high">
+<?php
+    return;
+endif;
 ?>
 <?php if ($lcp_hints['mobile'] !== ''): ?>
 <link rel="preload" as="image" href="<?= html_escape($lcp_hints['mobile']); ?>" type="<?= html_escape($lcp_hints['type']); ?>" fetchpriority="high" media="(max-width: 768px)">
