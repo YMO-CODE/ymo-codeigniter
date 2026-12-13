@@ -236,6 +236,7 @@ if (!function_exists('crm_lead_lost_reasons')) {
             'no_response'    => 'No response',
             'went_elsewhere' => 'Went elsewhere',
             'out_of_area'    => 'Outside service area',
+            'small_job'      => 'Small job / puncture',
             'spam'           => 'Spam / wrong number',
             'other'          => 'Other',
         );
