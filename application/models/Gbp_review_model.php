@@ -196,6 +196,25 @@ CREATE TABLE IF NOT EXISTS review_requests (
         return array('rows' => $rows, 'total' => $total);
     }
 
+    /**
+     * Latest 5-star reviews with a written comment, for quoting on a workshop's public page.
+     * @return array<int,array{author:string,comment:string,review_time:?string}>
+     */
+    public function public_highlights($workshop, $limit = 3)
+    {
+        if (!$this->ensure_schema()) {
+            return array();
+        }
+        return $this->db->select('author, comment, review_time')
+            ->from('gbp_reviews')
+            ->where('workshop', (string) $workshop)
+            ->where('stars', 5)
+            ->where('CHAR_LENGTH(comment) >= 60', NULL, FALSE)
+            ->order_by('review_time', 'DESC')
+            ->limit((int) $limit)
+            ->get()->result_array();
+    }
+
     /** 0-based position of a review in the attention list (same order as page()), or NULL. */
     public function attention_position($id)
     {

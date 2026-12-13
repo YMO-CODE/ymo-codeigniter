@@ -171,6 +171,12 @@
     // One friendly name for every team reply (CFG.agent, e.g. "Shreya"), else the agent's first name.
     function agentName(m) { return m.auto ? '' : (CFG.agent || m.agent_name || ''); }
     function preview(m) {
+        // Phones: the automatic welcome would cover the page the visitor just opened, so show only the
+        // unread count on the chat button. Real replies from the team still pop up.
+        if (m.auto && window.matchMedia && window.matchMedia('(max-width: 767.98px)').matches) {
+            badge(msgs.filter(function (x) { return x.sender === 'agent' && x.id > seenAgent; }).length);
+            return;
+        }
         ui.p.querySelector('b').textContent = agentName(m) ? agentName(m) + ' from YMO' : 'YMO Car Care';
         ui.p.querySelector('span').textContent = m.body.length > 400 ? m.body.slice(0, 400) + '…' : m.body;
         ui.p.classList.add('on');

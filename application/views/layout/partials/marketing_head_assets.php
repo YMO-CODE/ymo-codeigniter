@@ -34,6 +34,15 @@ if (is_file($critical_file)) {
 <?php if ($critical_css !== ''): ?>
 <style><?= $critical_css; ?></style>
 <?php endif; ?>
+<?php
+// v2 pages: hero + header rules inline so the hero paints in its final style and does not
+// jump when marketing-v2.css (async) arrives. Built by deploy/scripts/build-hero-critical-css.py.
+$hero_critical_file = FCPATH.'assets/css/marketing-v2-hero-critical.css';
+if ($theme_v2 && is_file($hero_critical_file)):
+    $hero_critical_css = trim((string) file_get_contents($hero_critical_file));
+    if ($hero_critical_css !== ''): ?>
+<style><?= $hero_critical_css; ?></style>
+<?php endif; endif; ?>
 <link rel="preload" href="<?= html_escape($bs_css_url); ?>" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <link rel="preload" href="<?= html_escape($ymo_css_url); ?>" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <link rel="preload" href="<?= html_escape($mk_css_url); ?>" as="style" onload="this.onload=null;this.rel='stylesheet'">

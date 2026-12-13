@@ -56,6 +56,14 @@ echo ymo_marketing_render_hero(
                 <?php elseif (empty($hero_ctx['lead_in_hero']) && !empty($intro)): ?>
                     <p class="ymo-v2-lead md-body-lg ymo-muted mb-4"><?= html_escape($intro); ?></p>
                 <?php endif; ?>
+                <?php
+                // Workshop pages: real recent 5-star Google reviews, high on the page.
+                if (function_exists('marketing_workshop_review_highlights')) {
+                    $this->load->view('marketing/partials/review_quotes', array(
+                        'review_quotes' => marketing_workshop_review_highlights(isset($canonical_path) ? $canonical_path : ''),
+                    ));
+                }
+                ?>
                 <?php if (!empty($service_catalog)): ?>
                     <?php
                     $catalog_heading = !empty($service_catalog_heading)

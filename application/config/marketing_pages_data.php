@@ -153,6 +153,9 @@ $pages = array(
         'meta_title'       => 'Car Service & Garage in Hinjewadi (Hinjawadi), Pune | YMO',
         'meta_description' => 'YMO car garage in Rajiv Gandhi Infotech Park Phase 1, Hinjewadi (Hinjawadi), Pune 411057. Service, AC & repairs, free pick-up Phase 1–3. From ₹2,499.',
         'h1'               => 'Car Service & Car Garage in Hinjewadi (Hinjawadi), Pune',
+        // First mobile screen: one short line (ad visitors); the full quick_answer shows below the call-back form.
+        'hero_lead'        => 'Multi-brand car service from ₹2,499. Free pick-up from your office or home, upfront estimate on WhatsApp, pay after delivery.',
+        'hero_hide_secondary' => TRUE,
         'intro'            => 'Our main Pune workshop is inside Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi), Pune 411057: a full multi-brand car garage for Hinjewadi Phase 1, 2 and 3, Marunji, Maan, Wakad, Punawale and Baner. Drive in or book a free pick-up from your office gate or society, approve an upfront estimate (complete service from ₹2,499, with a free wheel alignment or free wiper blades), and get WhatsApp photo and video updates at every stage.',
         'body'             => '<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Looking for your car brand&#039;s service centre in Hinjewadi?</h2>'
             .'<p class="md-body-md mb-0">We are an independent multi-brand workshop in Phase 1 and service Honda, Hyundai, Maruti Suzuki, Tata, Mahindra, Toyota, Kia, Volkswagen, Skoda, MG and more. Every service follows your car&#039;s manufacturer service schedule, you approve a written estimate on WhatsApp before any work starts, and you get photos and videos of the old and new parts. Call <a href="tel:+917558783868">+91 75587 83868</a> or <a href="https://wa.me/917744065904" target="_blank" rel="noopener">WhatsApp us</a> with your car model for a price.</p></div>'
@@ -221,6 +224,9 @@ $pages = array(
         'meta_title'       => 'Car Service & Car Garage in Warje, Pune | YMO Workshop',
         'meta_description' => 'YMO car garage at Dhayari Phata, Sinhagad Road, Pune 411041. Car service, AC, denting & repairs for Warje, Karve Nagar & Sinhagad Road. From ₹2,499.',
         'h1'               => 'Car Service & Car Garage in Warje, Pune',
+        // First mobile screen: one short line (ad visitors); the full quick_answer shows below the call-back form.
+        'hero_lead'        => 'Multi-brand car service from ₹2,499. Free pick-up across Warje, Karve Nagar & Sinhagad Road, upfront estimate on WhatsApp, pay after delivery.',
+        'hero_hide_secondary' => TRUE,
         'intro'            => 'Our Warje workshop is at Dhayari Phata on the Sinhagad Road side (Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune 411041): a full multi-brand car garage for Warje, Karve Nagar, Kothrud, Sinhagad Road, Narhe, Dhayari and Nanded City. Drive in or book a free pick-up, approve an upfront estimate (complete service from ₹2,499, with a free wheel alignment or free wiper blades), and get WhatsApp photo and video updates at every stage.',
         'body'             => '<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Our workshop in Warje</h2>'
             .'<p class="md-body-md mb-3">Your Mechanic Online runs a multi-brand car garage at Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune 411041 (Plus Code CRVC+P2). It is our second Pune workshop, after Hinjewadi Phase 1, so cars from south-west Pune no longer have to cross the city for a service.</p>'

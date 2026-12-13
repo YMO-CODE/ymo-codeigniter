@@ -2610,7 +2610,13 @@ if (!function_exists('marketing_hero_context')) {
 
         $lead = '';
         $lead_max = 120;
-        if (!empty($page['quick_answer'])) {
+        // 'hero_lead': a short, scannable line for the first screen (ad landing pages). The longer
+        // quick_answer then shows in the body instead of the hero.
+        $hero_lead_override = !empty($page['hero_lead']);
+        if ($hero_lead_override) {
+            $lead = trim((string) $page['hero_lead']);
+            $lead_max = 0;
+        } elseif (!empty($page['quick_answer'])) {
             $lead = trim((string) $page['quick_answer']);
             $lead_max = 0;
         } elseif (!empty($page['intro'])) {
@@ -2790,6 +2796,11 @@ if (!function_exists('marketing_hero_context')) {
             );
         }
 
+        // Ad landing pages: keep visitors on the page (no "All services in <city>" exit in the hero).
+        if (!empty($page['hero_hide_secondary'])) {
+            $cta_secondary = NULL;
+        }
+
         $image = NULL;
         $slides = NULL;
         $slider_interval_ms = 6000;
@@ -2865,7 +2876,7 @@ if (!function_exists('marketing_hero_context')) {
             'cta_secondary'             => $cta_secondary,
             'cta_quick_book'            => $cta_quick_book,
             'show_cta'                  => $show_cta,
-            'lead_in_hero'              => ($lead !== ''),
+            'lead_in_hero'              => ($lead !== '' && !$hero_lead_override),
             'locality_label'            => $locality_label,
             'phone'                     => $phone,
             'phone_href'                => $phone_href,
@@ -4843,5 +4854,72 @@ if (!function_exists('ymo_is_google_ads_visit')) {
         }
         return strtolower($attr['utm_source'] ?? '') === 'google'
             && in_array(strtolower($attr['utm_medium'] ?? ''), array('cpc', 'ppc', 'paid', 'paidsearch'), TRUE);
+    }
+}
+
+if (!function_exists('marketing_workshop_review_highlights')) {
+    /**
+     * Real 5-star Google reviews (synced daily into gbp_reviews) for the workshop whose public
+     * page this is (config/reviews.php 'page'), cached for 6 hours.
+     * @return array{label:string,reviews_url:string,items:array}|NULL  NULL when not a workshop page or nothing to show.
+     */
+    function marketing_workshop_review_highlights($canonical_path, $limit = 3)
+    {
+        $ci = &get_instance();
+        $ci->config->load('reviews', TRUE);
+        $workshops = (array) $ci->config->item('review_workshops', 'reviews');
+        $slug = '';
+        foreach ($workshops as $key => $w) {
+            if (isset($w['page']) && (string) $w['page'] === (string) $canonical_path) {
+                $slug = (string) $key;
+                break;
+            }
+        }
+        if ($slug === '') {
+            return NULL;
+        }
+        $ci->load->driver('cache', array('adapter' => 'file', 'backup' => 'dummy'));
+        $cache_key = 'mk_review_quotes_'.$slug;
+        $items = $ci->cache->get($cache_key);
+        if (!is_array($items)) {
+            $items = array();
+            try {
+                $ci->load->model('gbp_review_model');
+                foreach ($ci->gbp_review_model->public_highlights($slug, $limit) as $r) {
+                    $text = trim(preg_replace('/\s+/u', ' ', (string) $r['comment']));
+                    if (mb_strlen($text) > 240) {
+                        $cut = mb_substr($text, 0, 240);
+                        $sp = mb_strrpos($cut, ' ');
+                        $text = rtrim(mb_substr($cut, 0, $sp ?: 240), " ,.;:-").'…';
+                    }
+                    // First name + last initial ("Vishal J.").
+                    $parts = preg_split('/\s+/u', trim((string) $r['author']));
+                    $name = isset($parts[0]) ? mb_convert_case($parts[0], MB_CASE_TITLE) : '';
+                    if (count($parts) > 1) {
+                        $name .= ' '.mb_strtoupper(mb_substr(end($parts), 0, 1)).'.';
+                    }
+                    $items[] = array(
+                        'name' => $name !== '' ? $name : 'Google user',
+                        'text' => $text,
+                        'when' => !empty($r['review_time']) ? date('M Y', strtotime($r['review_time'])) : '',
+                    );
+                }
+            } catch (Throwable $e) {
+                log_message('error', '[review quotes] '.$e->getMessage());
+                $items = array();
+            }
+            $ci->cache->save($cache_key, $items, 6 * 3600);
+        }
+        if (!$items) {
+            return NULL;
+        }
+        $w = $workshops[$slug];
+        return array(
+            'label'       => isset($w['label']) ? (string) $w['label'] : '',
+            'reviews_url' => !empty($w['place_id'])
+                ? 'https://search.google.com/local/reviews?placeid='.rawurlencode((string) $w['place_id'])
+                : '',
+            'items'       => $items,
+        );
     }
 }
