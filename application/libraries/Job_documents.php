@@ -88,7 +88,10 @@ class Job_documents
         if ($est['work_order_id']) {
             $this->CI->crm_work_order_model->log($est['work_order_id'], (int) $admin_id, 'wa', 'Estimate '.$est['es_number'].' sent on WhatsApp ('.Work_order_customer::rupees($est['grand_total']).')');
         }
-        return array(TRUE, 'Estimate '.$est['es_number'].' sent from the YMO WhatsApp number'.($via === 'template' ? ' with Approve / Call me buttons.' : ' (as a document; the customer replied in the last 24 hours).'));
+        // Office copy (its Approve / Call me buttons do nothing: replies are matched to the customer's message).
+        $copy = $this->send_office_copy('estimate_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $est['es_number'].'.pdf',
+            'Estimate '.$ref.' for '.trim($est['customer_name'].' '.$est['customer_mobile']).'. '.$msg, (int) $admin_id, 'admin.estimate_send', $phone);
+        return array(TRUE, 'Estimate '.$est['es_number'].' sent from the YMO WhatsApp number'.($via === 'template' ? ' with Approve / Call me buttons.' : ' (as a document; the customer replied in the last 24 hours).').self::copy_note($copy));
     }
 
     /** @return array [ok, message] */

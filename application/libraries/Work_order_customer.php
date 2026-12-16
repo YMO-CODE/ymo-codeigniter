@@ -158,6 +158,11 @@ class Work_order_customer
         }
         $msg = 'Estimate #'.$est['number'].' ('.self::rupees($amount).') sent on WhatsApp'.($sent_photos ? ' with '.$sent_photos.' photo'.($sent_photos > 1 ? 's' : '') : '')
              .'. When the customer taps Approve, the work is approved here automatically.';
+        // Office copy of the estimate PDF (its buttons do nothing: replies are matched to the customer's message).
+        $this->CI->load->library('job_documents');
+        $copy = $this->CI->job_documents->send_office_copy('estimate_sent', array('ref' => self::ref($wo), 'msg' => self::one_line($summary)), $pdf, $file_name,
+            'Estimate #'.$est['number'].' for '.trim($wo['customer_name'].' '.$wo['customer_mobile']).': '.self::rupees($amount).'.', (int) $admin_id, 'admin.job_estimate', $phone);
+        $msg .= Job_documents::copy_note($copy);
         if ($photo_errors) {
             $msg .= ' Some photos failed: '.implode('; ', array_slice($photo_errors, 0, 2));
         }
