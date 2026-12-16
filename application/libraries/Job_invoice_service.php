@@ -186,6 +186,14 @@ class Job_invoice_service
         }
         $msg = ($kind === 'reminder' ? 'Payment reminder' : 'Invoice').' sent on WhatsApp';
         $msg .= '.';
+        if ($kind === 'invoice') {
+            // Same invoice to the office number (payment reminders are not copied).
+            $this->CI->load->library('job_documents');
+            $copy = $this->CI->job_documents->send_office_copy('invoice_sent', $vars, $bytes, $inv['invoice_number'].'.pdf',
+                'Invoice '.$inv['invoice_number'].' for '.trim($inv['bill_name'].' '.$inv['bill_mobile']).'. Total Rs '.$vars['total'].'.',
+                (int) $admin_id, 'admin.job_invoice_invoice', $phone);
+            $msg .= Job_documents::copy_note($copy);
+        }
         return array(TRUE, $msg);
     }
 

@@ -25,6 +25,9 @@ $config['ymo_google_ads_conversions'] = array(
 $config['ymo_brand_short']    = 'YMO';
 $__ymo_biz = is_file(__DIR__.'/marketing_business.php') ? require __DIR__.'/marketing_business.php' : array();
 $config['ymo_support_phone']  = !empty($__ymo_biz['phone_display']) ? $__ymo_biz['phone_display'] : '+91 75587 83868';
+// Every work order / invoice sent to a customer on WhatsApp is also sent (same template + PDF) to this
+// office number. Empty = no copy. Override with YMO_DOC_COPY_WHATSAPP.
+$config['crm_doc_copy_whatsapp'] = getenv('YMO_DOC_COPY_WHATSAPP') !== FALSE ? trim((string) getenv('YMO_DOC_COPY_WHATSAPP')) : '+917558713868';
 $config['ymo_support_email']  = getenv('YMO_SUPPORT_EMAIL') ?: 'contactus@yourmechaniconline.com';
 $config['ymo_admin_notify']   = getenv('YMO_ADMIN_NOTIFY')  ?: 'admin@yourmechaniconline.com';
 $config['ymo_marketing_url']  = (($__m = getenv('YMO_MARKETING_APP_URL')) !== FALSE && trim((string) $__m) !== '')

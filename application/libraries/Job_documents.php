@@ -110,7 +110,38 @@ class Job_documents
             return array(FALSE, 'Not sent: '.$this->last_error);
         }
         $this->CI->crm_work_order_model->log($wo['id'], (int) $admin_id, 'wa', 'Work order PDF sent on WhatsApp');
-        return array(TRUE, 'Work order '.$wo['ro_number'].' sent from the YMO WhatsApp number.');
+        $copy = $this->send_office_copy('work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
+            'Work order '.$ref.' for '.trim($wo['customer_name'].' '.$wo['customer_mobile']).'. '.$msg, (int) $admin_id, 'admin.work_order_send', $phone);
+        return array(TRUE, 'Work order '.$wo['ro_number'].' sent from the YMO WhatsApp number.'.self::copy_note($copy));
+    }
+
+    /**
+     * Office copy of a work order / invoice: the same template + PDF to the office number
+     * (config ymo.php crm_doc_copy_whatsapp). Never blocks the customer's send.
+     * @return bool|null NULL when no copy number is set (or it is the customer's own number)
+     */
+    public function send_office_copy($event, array $vars, $pdf, $file_name, $caption, $admin_id, $context, $customer_phone = '')
+    {
+        $copy = crm_whatsapp_e164((string) $this->CI->config->item('crm_doc_copy_whatsapp'));
+        if (strlen($copy) < 12 || $copy === (string) $customer_phone) {
+            return NULL;
+        }
+        $keep = $this->last_error;
+        list($ok) = $this->_send_doc($copy, $event, $vars, $pdf, $file_name, 'Office copy: '.$caption, (int) $admin_id, $context.'_office_copy');
+        if (!$ok) {
+            log_message('error', '[office copy] '.$event.' to '.$copy.' failed: '.$this->last_error);
+        }
+        $this->last_error = $keep;
+        return (bool) $ok;
+    }
+
+    /** Text added to the "sent" flash message about the office copy. */
+    public static function copy_note($copy)
+    {
+        if ($copy === NULL) {
+            return '';
+        }
+        return $copy ? ' Office copy sent too.' : ' The office copy could not be sent (WhatsApp refused it).';
     }
 
     /** "Page 1 of 2" at the bottom centre of every page (call after render()). */
