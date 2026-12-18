@@ -76,16 +76,13 @@ foreach ($lines as $l) { if ($l['approval'] !== 'declined') { $by_type[$l['type'
 
   <?php foreach (array('service' => 'Services / labour', 'part' => 'Spare parts') as $type => $title): if (!$by_type[$type]) { continue; } ?>
   <table>
-    <thead><tr><th style="width:4%">#</th><th><?= $title; ?></th><th class="r" style="width:8%">Qty</th><th class="r" style="width:13%">Rate</th><th class="r" style="width:12%">GST</th><th class="r" style="width:14%">Amount</th><th style="width:7%">Done</th></tr></thead>
+    <thead><tr><th style="width:4%">#</th><th><?= $title; ?></th><th class="r" style="width:8%">Qty</th><th style="width:8%">Done</th></tr></thead>
     <tbody>
     <?php $i = 0; foreach ($by_type[$type] as $l): $i++; ?>
       <tr>
         <td><?= $i; ?></td>
-        <td><?= html_escape($l['name']); ?><?php if ($l['approval'] === 'pending'): ?> <em class="muted">(waiting for customer OK)</em><?php endif; ?><?php if ((float) $l['discount_pct'] > 0): ?> <span class="muted">(<?= $num($l['discount_pct']); ?>% off)</span><?php endif; ?></td>
+        <td><?= html_escape($l['name']); ?><?php if ($l['approval'] === 'pending'): ?> <em class="muted">(waiting for customer OK)</em><?php endif; ?><?php if (trim((string) ($l['description'] ?? '')) !== ''): ?><div class="muted" style="font-size:11px"><?= html_escape(preg_replace('/\s+/', ' ', $l['description'])); ?></div><?php endif; ?></td>
         <td class="r"><?= $num($l['qty']); ?></td>
-        <td class="r"><?= $money($l['rate']); ?></td>
-        <td class="r"><?= (float) $l['tax_pct'] > 0 ? $num($l['tax_pct']).'% '.((int) $l['tax_inclusive'] ? 'incl' : 'extra') : '—'; ?></td>
-        <td class="r"><?= $money($l['amount']); ?></td>
         <td><?= !empty($l['done_at']) ? '✓' : ''; ?></td>
       </tr>
     <?php endforeach; ?>
@@ -93,18 +90,14 @@ foreach ($lines as $l) { if ($l['approval'] !== 'declined') { $by_type[$l['type'
   </table>
   <?php endforeach; ?>
 
-  <table class="tot">
-    <tr><td class="muted">Taxable value</td><td class="r">&#8377; <?= $money($wo['subtotal']); ?></td></tr>
-    <tr><td class="muted">GST</td><td class="r">&#8377; <?= $money($wo['tax_total']); ?></td></tr>
-    <tr><td><strong>Estimated total</strong></td><td class="r"><strong>&#8377; <?= $money($wo['grand_total']); ?></strong></td></tr>
-  </table>
+  <?php // No prices on the job card: they are on the estimate and the invoice. ?>
 
   <?php if (!empty($wo['instructions'])): ?>
   <div class="muted">Workshop instructions</div>
   <div class="box"><?= html_escape((string) $wo['instructions']); ?></div>
   <?php endif; ?>
 
-  <p class="muted" style="margin-top:10px">This work order is not a tax invoice. Any extra work found during service is done only after your approval.</p>
+  <p class="muted" style="margin-top:10px">This work order is not a tax invoice; prices are on the estimate and the invoice. Any extra work found during service is done only after your approval.</p>
 
   <div class="sign">
     <div>Customer signature</div>
