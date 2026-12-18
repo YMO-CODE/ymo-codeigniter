@@ -65,6 +65,10 @@ class Estimates extends Admin_Controller
     protected function _store()
     {
         $back = admin_url('estimates/new');
+        // Pasted numbers (+91 98765 43210, 098765-43210…) → 10 digits before checking.
+        if (($raw_mobile = $this->input->post('mobile')) !== NULL && ($clean_mobile = ymo_indian_mobile($raw_mobile)) !== '') {
+            $_POST['mobile'] = $clean_mobile;
+        }
         $this->form_validation->set_rules('mobile', 'Mobile', 'trim|required|regex_match[/^[6-9]\d{9}$/]');
         $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
         $this->form_validation->set_rules('odometer_km', 'Odometer', 'trim|is_natural');
@@ -99,6 +103,11 @@ class Estimates extends Admin_Controller
                 redirect($back);
             }
             $vehicle_id = $this->vehicle_model->create(array('user_id' => $user_id, 'make_id' => $make_id, 'variant' => $variant, 'vehicle_number' => $number));
+        }
+        // Customer address (optional), shared with work orders and invoices.
+        $address = trim((string) $this->input->post('address'));
+        if ($address !== '') {
+            $this->crm_work_order_model->set_customer_address($user_id, $address);
         }
         $open = $this->crm_work_order_model->find_open_for_vehicle($vehicle_id);
         $workshops = ymo_review_workshops();

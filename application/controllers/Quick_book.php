@@ -99,6 +99,10 @@ class Quick_book extends MY_Controller
     protected function _set_validation_rules()
     {
         $this->form_validation->set_rules('name',     'Name',     'trim|required|min_length[2]|max_length[120]');
+        // Pasted numbers (+91 98765 43210, 098765-43210…) → 10 digits before checking.
+        if (($raw_mobile = $this->input->post('mobile')) !== NULL && ($clean_mobile = ymo_indian_mobile($raw_mobile)) !== '') {
+            $_POST['mobile'] = $clean_mobile;
+        }
         $this->form_validation->set_rules('mobile',   'Mobile',   'trim|required|regex_match[/^[6-9]\d{9}$/]');
         $this->form_validation->set_rules('email',    'Email',    'trim|valid_email|max_length[180]');
         $this->form_validation->set_rules('area',     'Area',     'trim|required|max_length[120]');

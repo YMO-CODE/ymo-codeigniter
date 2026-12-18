@@ -320,7 +320,8 @@ class Crm_billing_model extends CI_Model
                 'bill_name'      => mb_substr(trim((string) ($opts['bill_name'] ?? '')) ?: (string) $wo['customer_name'], 0, 160),
                 'bill_mobile'    => (string) $wo['customer_mobile'],
                 'bill_gstin'     => strtoupper(mb_substr(trim((string) ($opts['bill_gstin'] ?? '')), 0, 20)),
-                'bill_address'   => mb_substr(trim((string) ($opts['bill_address'] ?? '')), 0, 400),
+                // The invoice dialog pre-fills the customer's address; other callers fall back to it.
+                'bill_address'   => mb_substr(trim((string) (array_key_exists('bill_address', $opts) ? $opts['bill_address'] : ($wo['customer_address'] ?? ''))), 0, 400),
                 'vehicle'        => mb_substr(trim($wo['vehicle_number'].' · '.trim($wo['vehicle_make'].' '.$wo['vehicle_variant'])), 0, 160),
                 'odometer_km'    => $wo['odometer_km'] !== NULL ? (int) $wo['odometer_km'] : NULL,
                 'seller_json'    => json_encode($seller, JSON_UNESCAPED_UNICODE),

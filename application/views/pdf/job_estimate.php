@@ -24,7 +24,7 @@ $left = '<div class="h" style="margin-top:0">Amount in words</div><div class="b"
 <?php $this->load->view('pdf/_head', array(
     'seller' => $seller, 'title' => 'ESTIMATE', 'no_label' => 'Estimate No.', 'no' => $wo['ro_number'].'/'.(int) $est['number'], 'date' => date('d-m-Y', strtotime($est['sent_at'])),
     'meta'   => array('Work order' => $wo['ro_number'], 'Advisor' => $wo['advisor_name'] ?? ''),
-    'party'  => array('name' => $wo['customer_name'], 'mobile' => $wo['customer_mobile']),
+    'party'  => array('name' => $wo['customer_name'], 'mobile' => $wo['customer_mobile'], 'address' => $wo['customer_address'] ?? ''),
     'car'    => array('plate' => $wo['vehicle_number'], 'line' => trim($wo['vehicle_make'].' • '.$wo['vehicle_variant'], ' •'), 'odometer' => $wo['odometer_km']),
 )); ?>
 <?php if (trim((string) $note) !== ''): ?><div class="note"><?= nl2br(html_escape($note)); ?></div><?php endif; ?>

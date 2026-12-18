@@ -119,6 +119,7 @@ class Bookings extends Admin_Controller
                 'found'    => TRUE,
                 'name'     => $user['name'],
                 'email'    => ymo_is_placeholder_email($user['email']) ? '' : $user['email'],
+                'address'  => (string) ($user['address'] ?? ''),
                 'vehicles' => $cars,
             );
         }
@@ -128,6 +129,10 @@ class Bookings extends Admin_Controller
     protected function _store_admin_booking($lead, $contact)
     {
         $back = admin_url('bookings/new'.($lead ? '?lead_id='.$lead['id'] : ($contact ? '?contact_id='.$contact['id'] : '')));
+        // Pasted numbers (+91 98765 43210, 098765-43210…) → 10 digits before checking.
+        if (($raw_mobile = $this->input->post('mobile')) !== NULL && ($clean_mobile = ymo_indian_mobile($raw_mobile)) !== '') {
+            $_POST['mobile'] = $clean_mobile;
+        }
         $this->form_validation->set_rules('mobile', 'Mobile', 'trim|required|regex_match[/^[6-9]\d{9}$/]');
         $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
         $this->form_validation->set_rules('package_id', 'Package', 'required|is_natural_no_zero');

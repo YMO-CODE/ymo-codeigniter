@@ -62,6 +62,7 @@ foreach ($lines as $l) { if ($l['approval'] !== 'declined') { $by_type[$l['type'
   <div class="grid">
     <div><span>Customer</span><strong><?= html_escape($wo['customer_name']); ?></strong></div>
     <div><span>Mobile</span><?= html_escape($wo['customer_mobile']); ?></div>
+    <?php if (trim((string) ($wo['customer_address'] ?? '')) !== ''): ?><div><span>Address</span><?= html_escape($wo['customer_address']); ?></div><?php endif; ?>
     <div><span>Car</span><strong><?= html_escape($wo['vehicle_number']); ?></strong> · <?= html_escape(trim($wo['vehicle_make'].' '.$wo['vehicle_variant'])); ?></div>
     <div><span>Odometer</span><?= $wo['odometer_km'] !== NULL ? number_format((int) $wo['odometer_km']).' km' : '—'; ?> &nbsp; <span style="min-width:0">Fuel</span> <?= $wo['fuel_pct'] !== NULL ? (int) $wo['fuel_pct'].'%' : '—'; ?><?= !empty($wo['fuel_type']) || !empty($wo['transmission']) ? ' &nbsp; '.html_escape(trim(ucfirst((string) ($wo['fuel_type'] ?? '')).' '.strtoupper((string) ($wo['transmission'] ?? '')))) : ''; ?></div>
     <div><span>Advisor</span><?= html_escape($wo['advisor_name'] ?: '—'); ?></div>

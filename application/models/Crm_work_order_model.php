@@ -223,6 +223,8 @@ class Crm_work_order_model extends CI_Model
             array(self::T, 'issues', 'TEXT NULL AFTER `assets`'),
             array(self::T_EVENTS, 'technician_id', 'INT UNSIGNED NULL AFTER `admin_id`'),
             array(self::T_EVENTS, 'client_uid', 'VARCHAR(40) NULL AFTER `detail`, ADD UNIQUE KEY `uq_woe_uid` (`client_uid`)'),
+            // Customer's full address (house / society, street, area), entered by the advisor.
+            array('users', 'address', 'VARCHAR(255) NULL AFTER `city`'),
         );
         foreach ($add as $a) {
             if (!$this->db->field_exists($a[1], $a[0])) {
@@ -234,9 +236,28 @@ class Crm_work_order_model extends CI_Model
 
     // ---- read ----------------------------------------------------------------
 
+    /** ", u.address AS customer_address" once users.address exists (added by ensure_schema). */
+    public static function addr_col($db)
+    {
+        static $has = NULL;
+        if ($has === NULL) {
+            $has = $db->field_exists('address', 'users');
+        }
+        return $has ? ' u.address AS customer_address,' : '';
+    }
+
+    /** Save the customer's address (users.address). */
+    public function set_customer_address($user_id, $address)
+    {
+        $this->ensure_schema();
+        $address = trim(preg_replace('/[ \t]+/', ' ', (string) $address));
+        $this->db->where('id', (int) $user_id)->update('users', array('address' => $address !== '' ? mb_substr($address, 0, 255) : NULL));
+        return $this->db->affected_rows() >= 0;
+    }
+
     protected function _base_select()
     {
-        $this->db->select('w.*, u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email,
+        $this->db->select('w.*, u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email,'.self::addr_col($this->db).'
                            v.variant AS vehicle_variant, v.vehicle_number, m.name AS vehicle_make,
                            a.name AS advisor_name, cb.name AS created_by_name, b.reference AS booking_reference, b.status AS booking_status', FALSE)
             ->from(self::T.' w')

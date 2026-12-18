@@ -66,6 +66,11 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
             <label for="wo_email">Email (optional)</label>
             <input class="form-control" type="email" name="email" id="wo_email" maxlength="180">
         </div>
+        <div class="okf">
+            <span class="mi" aria-hidden="true">home</span>
+            <label for="wo_address">Address (optional)</label>
+            <textarea class="form-control" name="address" id="wo_address" rows="2" maxlength="255" placeholder="Flat / house, society, street, area"></textarea>
+        </div>
 
         <div class="ok-section">Car</div>
         <div class="okf" id="wo_vehicle_pick" hidden>
@@ -196,6 +201,7 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
 var EST_MODE = <?= $est_mode ? 'true' : 'false'; ?>;
 (function () {
     var mobile = document.getElementById('wo_mobile'), nameIn = document.getElementById('wo_name'), emailIn = document.getElementById('wo_email');
+    var addrIn = document.getElementById('wo_address');
     var pick = document.getElementById('wo_vehicle_pick'), sel = document.getElementById('wo_vehicle_id'), newCar = document.getElementById('wo_vehicle_new');
     var note = document.getElementById('wo_note'), lookupUrl = <?= json_encode(admin_url('bookings/lookup')); ?>, last = '';
     var fuelType = document.getElementById('wo_fuel_type'), trans = document.getElementById('wo_transmission');
@@ -238,6 +244,7 @@ var EST_MODE = <?= $est_mode ? 'true' : 'false'; ?>;
             if (d.found) {
                 if (!nameIn.value) { autofill(nameIn, d.name || ''); }
                 if (!emailIn.value) { autofill(emailIn, d.email || ''); }
+                if (addrIn && !addrIn.value) { autofill(addrIn, d.address || ''); }
                 (d.vehicles || []).forEach(function (v) { var o = document.createElement('option'); o.value = v.id; o.textContent = v.label; sel.appendChild(o); });
                 note.innerHTML = '<span class="badge bg-success">Existing customer</span> <span class="ymo-muted">' + (d.vehicles || []).length + ' car(s) on file.</span>';
             } else {

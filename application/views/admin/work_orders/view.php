@@ -129,12 +129,14 @@ $tlico = function ($e) use ($S) {
         <div class="flex-grow-1" style="min-width:0">
             <div class="ok-cn"><?= html_escape($wo['customer_name']); ?></div>
             <div class="ok-cc"><?= html_escape($car); ?></div>
+            <?php if (trim((string) ($wo['customer_address'] ?? '')) !== ''): ?><div class="ok-cc ymo-muted small"><span class="mi mi-sm" aria-hidden="true">home</span> <?= html_escape($wo['customer_address']); ?></div><?php elseif ($can): ?><div class="ok-cc small"><a href="#" data-bs-toggle="modal" data-bs-target="#dlgAddr">+ Add address</a></div><?php endif; ?>
             <?php if ($wsname !== '' || !empty($wo['booking_id'])): ?><div class="ok-cc ymo-muted small"><?= html_escape($wsname); ?><?php if (!empty($wo['booking_id'])): ?> · <?php if (crm_can('bookings.manage')): ?><a href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php else: ?>Booking <?= html_escape($wo['booking_reference']); ?><?php endif; ?><?php endif; ?></div><?php endif; ?>
         </div>
         <div class="dropdown">
             <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="Customer options"><span class="mi">more_vert</span></button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <?php if (crm_can('contacts.view')): ?><li><a class="dropdown-item" href="<?= admin_url('customers?q='.rawurlencode($mobile)); ?>">Customer</a></li><?php endif; ?>
+                <?php if ($can): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgAddr">Customer address</button></li><?php endif; ?>
                 <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgHistory">This car's earlier work orders</button></li>
             </ul>
         </div>
@@ -432,7 +434,7 @@ $ro = html_escape($wo['ro_number']);
     <div class="collapse pt-3" id="woB2b">
         <div class="ok-fld"><label>Bill to name</label><input name="bill_name" maxlength="160" placeholder="<?= html_escape($wo['customer_name']); ?>"></div>
         <div class="ok-fld"><label>Customer GSTIN</label><input name="bill_gstin" maxlength="15" class="text-uppercase"></div>
-        <div class="ok-fld"><label>Billing address</label><textarea name="bill_address" rows="2" maxlength="400"></textarea></div>
+        <div class="ok-fld"><label>Billing address</label><textarea name="bill_address" rows="2" maxlength="400"><?= html_escape((string) ($wo['customer_address'] ?? '')); ?></textarea></div>
     </div>
 <?= $dlg_close('Generate invoice'); ?>
 
@@ -440,6 +442,13 @@ $ro = html_escape($wo['ro_number']);
 <?= $dlg_open('dlgPay', 'Record payment'); ?>
     <?php $this->load->view('admin/billing/_payment_form', array('inv' => $invoice, 'accounts' => $pay_accounts, 'back' => 'job')); ?>
 <?= $dlg_close('', FALSE); ?>
+<?php endif; ?>
+
+<?php if ($can): ?>
+<?= $dlg_open('dlgAddr', 'Customer address', $base.'/customer-address'); ?>
+    <div class="ok-fld"><label>Address</label><textarea name="address" rows="3" maxlength="255" placeholder="Flat / house, society, street, area"><?= html_escape((string) ($wo['customer_address'] ?? '')); ?></textarea></div>
+    <p class="small ymo-muted mb-0">Saved on the customer: shown on the work order, estimate and invoice.</p>
+<?= $dlg_close('Save'); ?>
 <?php endif; ?>
 
 <?= $dlg_open('dlgOdo', 'Odometer &amp; fuel', $base.'/field'); ?>

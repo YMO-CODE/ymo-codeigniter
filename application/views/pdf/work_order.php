@@ -11,7 +11,7 @@ $car_line = trim(implode(' • ', array_filter(array($wo['vehicle_make'], $wo['v
     'seller' => $seller, 'title' => 'WORK ORDER', 'no_label' => 'Work Order No.', 'no' => $wo['ro_number'], 'date' => date('d-m-Y', strtotime($wo['created_at'])),
     'meta'   => array('Status' => $S[$wo['status']] ?? $wo['status'], 'Expected delivery' => $wo['expected_delivery_at'] ? date('d-m-Y h:i A', strtotime($wo['expected_delivery_at'])) : '',
                       'Supervisor' => $wo['advisor_name'] ?? '', 'Technician' => $techs ? implode(', ', array_column($techs, 'name')) : '', 'LPO' => $wo['lpo_number'] ?? ''),
-    'party'  => array('name' => $wo['customer_name'], 'mobile' => $wo['customer_mobile']),
+    'party'  => array('name' => $wo['customer_name'], 'mobile' => $wo['customer_mobile'], 'address' => $wo['customer_address'] ?? ''),
     'car'    => array('plate' => $wo['vehicle_number'], 'line' => $car_line, 'odometer' => $wo['odometer_km'], 'extra' => $wo['fuel_pct'] !== NULL ? 'Fuel : '.(int) $wo['fuel_pct'].'%' : ''),
 )); ?>
 <?php if (trim((string) $wo['complaint']) !== '' || $issues || $assets): ?>

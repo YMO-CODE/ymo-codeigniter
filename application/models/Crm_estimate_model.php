@@ -109,7 +109,7 @@ class Crm_estimate_model extends CI_Model
 
     protected function _base_select()
     {
-        $this->db->select('e.*, u.name AS customer_name, u.mobile AS customer_mobile,
+        $this->db->select('e.*, u.name AS customer_name, u.mobile AS customer_mobile,'.Crm_work_order_model::addr_col($this->db).'
                            v.variant AS vehicle_variant, v.vehicle_number, m.name AS vehicle_make,
                            a.name AS advisor_name, cb.name AS created_by_name, w.ro_number, w.status AS wo_status', FALSE)
             ->from(self::T.' e')

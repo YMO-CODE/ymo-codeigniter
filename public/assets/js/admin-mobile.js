@@ -37,3 +37,37 @@
     function run() { document.querySelectorAll('table.ymo-table').forEach(label); }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', run); } else { run(); }
 })();
+
+/*
+ * Mobile number fields: a pasted number (+91 98765 43210, 098765-43210, "Mob: 9876543210")
+ * is cleaned to its 10 digits before maxlength="10" can cut it short. Also cleaned on blur.
+ */
+(function () {
+    var SEL = 'input[name="mobile"], input[name$="_mobile"], input[data-mobile]';
+    function clean(v) {
+        var d = String(v || '').replace(/\D+/g, '');
+        if (d.length === 12 && d.indexOf('91') === 0) { d = d.slice(2); }
+        else if (d.length === 11 && d.charAt(0) === '0') { d = d.slice(1); }
+        else if (d.length > 10) { d = d.slice(-10); }
+        return d;
+    }
+    function set(el, v) {
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    document.addEventListener('paste', function (e) {
+        var el = e.target;
+        if (!el || !el.matches || !el.matches(SEL)) { return; }
+        var text = (e.clipboardData || window.clipboardData).getData('text');
+        if (!/\d/.test(text)) { return; }
+        e.preventDefault();
+        set(el, clean(text));
+    }, true);
+    document.addEventListener('blur', function (e) {
+        var el = e.target;
+        if (!el || !el.matches || !el.matches(SEL) || el.value === '') { return; }
+        var c = clean(el.value);
+        if (c !== el.value && c.length === 10) { set(el, c); }
+    }, true);
+})();

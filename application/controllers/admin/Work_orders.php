@@ -88,6 +88,10 @@ class Work_orders extends Admin_Controller
     {
         $back = admin_url('job-cards/new'.($booking ? '?booking_id='.(int) $booking['id'] : ''));
         if (!$booking) {
+            // Pasted numbers (+91 98765 43210, 098765-43210…) → 10 digits before checking.
+            if (($raw_mobile = $this->input->post('mobile')) !== NULL && ($clean_mobile = ymo_indian_mobile($raw_mobile)) !== '') {
+                $_POST['mobile'] = $clean_mobile;
+            }
             $this->form_validation->set_rules('mobile', 'Mobile', 'trim|required|regex_match[/^[6-9]\d{9}$/]');
             $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
         }
@@ -136,6 +140,12 @@ class Work_orders extends Admin_Controller
                     'user_id' => $user_id, 'make_id' => $make_id, 'variant' => $variant, 'vehicle_number' => $number,
                 ));
             }
+        }
+
+        // Customer address (optional): saved on the customer for the work order, estimate and invoice.
+        $address = trim((string) $this->input->post('address'));
+        if ($address !== '') {
+            $this->crm_work_order_model->set_customer_address($user_id, $address);
         }
 
         $open = $this->crm_work_order_model->find_open_for_vehicle($vehicle_id);
@@ -724,6 +734,19 @@ class Work_orders extends Admin_Controller
         $this->load->library('job_documents');
         list($ok, $msg) = $this->job_documents->send_work_order($wo, (int) $this->admin['id']);
         $this->flash($ok ? 'success' : 'error', $msg);
+        redirect(admin_url('job-cards/'.(int) $id));
+    }
+
+    /** POST job-cards/{id}/customer-address — the customer's address (users.address). */
+    public function customer_address($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $address = mb_substr(trim((string) $this->input->post('address')), 0, 255);
+        $this->crm_work_order_model->set_customer_address((int) $wo['user_id'], $address);
+        $this->crm_work_order_model->log($wo['id'], (int) $this->admin['id'], 'details', $address !== '' ? 'Customer address: '.$address : 'Customer address removed');
+        $this->flash('success', 'Customer address saved.');
         redirect(admin_url('job-cards/'.(int) $id));
     }
 

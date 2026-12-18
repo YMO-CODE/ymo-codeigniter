@@ -7,7 +7,7 @@ $tax = $sum('tax_amount');
 <?php $this->load->view('pdf/_head', array(
     'seller' => $seller, 'title' => 'ESTIMATE', 'no_label' => 'Estimate No.', 'no' => $est['es_number'], 'date' => date('d-m-Y', strtotime($est['created_at'])),
     'meta'   => array('Work order' => $est['ro_number'] ?? '', 'Valid till' => date('d-m-Y', strtotime($est['created_at'].' +7 days')), 'Advisor' => $est['advisor_name'] ?? ''),
-    'party'  => array('name' => $est['customer_name'], 'mobile' => $est['customer_mobile']),
+    'party'  => array('name' => $est['customer_name'], 'mobile' => $est['customer_mobile'], 'address' => $est['customer_address'] ?? ''),
     'car'    => array('plate' => $est['vehicle_number'], 'line' => trim($est['vehicle_make'].' • '.$est['vehicle_variant'], ' •'), 'odometer' => $est['odometer_km'], 'extra' => $est['fuel_pct'] !== NULL && $est['fuel_pct'] !== '' ? 'Fuel : '.(int) $est['fuel_pct'].'%' : ''),
 )); ?>
 <?php if (trim((string) $est['remark']) !== ''): ?><div class="note"><b>Your remark:</b> <?= html_escape($est['remark']); ?></div><?php endif; ?>

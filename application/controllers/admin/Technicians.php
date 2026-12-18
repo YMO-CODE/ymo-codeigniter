@@ -68,6 +68,10 @@ class Technicians extends Admin_Controller
     {
         $back = $t ? admin_url('technicians/'.(int) $t['id'].'/edit') : admin_url('technicians/new');
         $this->form_validation->set_rules('name', 'Name', 'trim|required|max_length[120]');
+        // Pasted numbers (+91 98765 43210, 098765-43210…) → 10 digits before checking.
+        if (($raw_mobile = $this->input->post('mobile')) !== NULL && ($clean_mobile = ymo_indian_mobile($raw_mobile)) !== '') {
+            $_POST['mobile'] = $clean_mobile;
+        }
         $this->form_validation->set_rules('mobile', 'Mobile', 'trim|required|regex_match[/^[6-9]\d{9}$/]');
         $this->form_validation->set_rules('pin', 'PIN', $t ? 'trim|regex_match[/^\d{4}$/]' : 'trim|required|regex_match[/^\d{4}$/]');
         if (!$this->form_validation->run()) {
