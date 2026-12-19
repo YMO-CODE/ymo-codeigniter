@@ -278,7 +278,8 @@
 .ok-line .ok-lt span { white-space: nowrap; }
 .ok-line .ok-ls { font-size: .85rem; color: #5f6368; }
 .ok-line .ok-tag { font-size: .78rem; font-weight: 600; }
-.ok-line.ok-done b { text-decoration: line-through; color: #6b7075; }
+/* Done lines: the ticked box shows it; no strike-through (it read as cancelled). */
+.ok-line.ok-done b { text-decoration: none; }
 .ok-line.ok-off b, .ok-line.ok-off .ok-lt span { text-decoration: line-through; color: #8a8f94; }
 .ok-more { border: 0; background: none; color: #1f4fbf; padding: 0 .1rem; }
 .ok-sub { display: flex; justify-content: space-between; border-top: 1px solid #eceef0; padding-top: .7rem; margin-top: .3rem; font-size: 1rem; }
