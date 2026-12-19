@@ -185,7 +185,7 @@ $tlico = function ($e) use ($S) {
 </div>
 
 <!-- Assets / Issues: plain text -->
-<?php foreach (array('assets' => array('Assets', 'Customer belongings, or documents.', $assets, 'inventory_2', 'e.g. Spare wheel, jack, RC copy, umbrella'), 'issues' => array('Issues', 'Observations during test drive or diagnosis.', $issues, 'report', 'e.g. Brake noise from front left, AC not cooling')) as $k => $c): ?>
+<?php foreach (array('assets' => array('Assets', 'Customer belongings, or documents.', $assets, 'inventory_2', 'e.g. Spare wheel, jack, RC copy, umbrella'), 'issues' => array('Issues', 'Observations during test drive or diagnosis.', $issues, 'check_circle', 'e.g. Brake noise from front left, AC not cooling')) as $k => $c): ?>
 <div class="okc" id="<?= $k; ?>">
     <div class="okc-h">
         <div><div class="okc-t"><?= $c[0]; ?></div><div class="okc-s"><?= $c[1]; ?></div></div>
@@ -194,7 +194,7 @@ $tlico = function ($e) use ($S) {
     <?php if ($c[2]): ?>
     <ul class="ok-list">
         <?php foreach ($c[2] as $i => $t): ?>
-        <li><span class="mi"><?= $c[3]; ?></span><span><?= html_escape($t); ?></span>
+        <li><span class="mi<?= $k === 'issues' ? ' ok-ic-ok' : ''; ?>"><?= $c[3]; ?></span><span><?= html_escape($t); ?></span>
             <?php if ($can): ?><?= form_open($base.'/items/remove', array('onsubmit' => "return confirm('Remove this?');")); ?><input type="hidden" name="kind" value="<?= $k; ?>"><input type="hidden" name="i" value="<?= (int) $i; ?>"><button class="ok-x" aria-label="Remove"><span class="mi">close</span></button><?= form_close(); ?><?php endif; ?>
         </li>
         <?php endforeach; ?>
