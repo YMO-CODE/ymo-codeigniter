@@ -193,8 +193,16 @@ $tlico = function ($e) use ($S) {
     </div>
     <?php if ($c[2]): ?>
     <ul class="ok-list">
+        <?php $idone = $k === 'issues' ? Crm_work_order_model::issues_done($wo) : array(); ?>
         <?php foreach ($c[2] as $i => $t): ?>
-        <li><span class="mi<?= $k === 'issues' ? ' ok-ic-ok' : ''; ?>"><?= $c[3]; ?></span><span><?= html_escape($t); ?></span>
+        <?php if ($k === 'issues'): $isd = in_array($t, $idone, TRUE); ?>
+        <li class="<?= $isd ? 'ok-idone' : ''; ?>">
+            <?php if ($can): ?><?= form_open($base.'/items/done', array('class' => 'm-0')); ?><input type="hidden" name="i" value="<?= (int) $i; ?>"><button class="ok-chk ok-ichk" title="<?= $isd ? 'Mark not done' : 'Mark done'; ?>" aria-pressed="<?= $isd ? 'true' : 'false'; ?>"><span class="mi"><?= $isd ? 'check_box' : 'check_box_outline_blank'; ?></span></button><?= form_close(); ?>
+            <?php else: ?><span class="ok-chk ok-ichk"><span class="mi"><?= $isd ? 'check_box' : 'check_box_outline_blank'; ?></span></span><?php endif; ?>
+            <span><?= html_escape($t); ?></span>
+        <?php else: ?>
+        <li><span class="mi"><?= $c[3]; ?></span><span><?= html_escape($t); ?></span>
+        <?php endif; ?>
             <?php if ($can): ?><?= form_open($base.'/items/remove', array('onsubmit' => "return confirm('Remove this?');")); ?><input type="hidden" name="kind" value="<?= $k; ?>"><input type="hidden" name="i" value="<?= (int) $i; ?>"><button class="ok-x" aria-label="Remove"><span class="mi">close</span></button><?= form_close(); ?><?php endif; ?>
         </li>
         <?php endforeach; ?>

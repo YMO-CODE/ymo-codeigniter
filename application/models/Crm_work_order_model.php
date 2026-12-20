@@ -221,6 +221,8 @@ class Crm_work_order_model extends CI_Model
             array(self::T, 'transmission', "VARCHAR(6) NOT NULL DEFAULT '' AFTER `fuel_type`"),
             array(self::T, 'assets', 'TEXT NULL AFTER `complaint`'),
             array(self::T, 'issues', 'TEXT NULL AFTER `assets`'),
+            // Issues ticked done by the advisor: JSON list of the issue texts.
+            array(self::T, 'issues_done', 'TEXT NULL AFTER `issues`'),
             array(self::T_EVENTS, 'technician_id', 'INT UNSIGNED NULL AFTER `admin_id`'),
             array(self::T_EVENTS, 'client_uid', 'VARCHAR(40) NULL AFTER `detail`, ADD UNIQUE KEY `uq_woe_uid` (`client_uid`)'),
             // Customer's full address (house / society, street, area), entered by the advisor.
@@ -391,6 +393,13 @@ class Crm_work_order_model extends CI_Model
     public static function split_list($s)
     {
         return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $s)), 'strlen'));
+    }
+
+    /** Issue texts ticked done (crm_work_orders.issues_done, JSON). */
+    public static function issues_done(array $wo)
+    {
+        $d = json_decode((string) ($wo['issues_done'] ?? ''), TRUE);
+        return is_array($d) ? array_values(array_filter(array_map('strval', $d), 'strlen')) : array();
     }
 
     public static function join_list(array $items)

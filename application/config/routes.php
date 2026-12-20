@@ -103,6 +103,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'job-cards/(:num)/customer-address'] = 'admin/work_orders/customer_address/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
         $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
+        $route[$p.'job-cards/(:num)/items/done'] = 'admin/work_orders/item_done/$1';
         $route[$p.'estimates'] = 'admin/estimates/index';
         $route[$p.'estimates/new'] = 'admin/estimates/create';
         $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';
@@ -686,6 +687,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'job-cards/(:num)/customer-address'] = 'admin/work_orders/customer_address/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
         $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
+        $route[$p.'job-cards/(:num)/items/done'] = 'admin/work_orders/item_done/$1';
         $route[$p.'estimates'] = 'admin/estimates/index';
         $route[$p.'estimates/new'] = 'admin/estimates/create';
         $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';

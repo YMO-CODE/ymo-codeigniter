@@ -534,10 +534,34 @@ class Work_orders extends Admin_Controller
         if (isset($items[$i])) {
             $gone = $items[$i];
             unset($items[$i]);
-            $this->crm_work_order_model->update($id, array($kind => Crm_work_order_model::join_list($items)));
+            $patch = array($kind => Crm_work_order_model::join_list($items));
+            if ($kind === 'issues' && !in_array($gone, $items, TRUE)) {
+                $patch['issues_done'] = json_encode(array_values(array_diff(Crm_work_order_model::issues_done($wo), array($gone))), JSON_UNESCAPED_UNICODE);
+            }
+            $this->crm_work_order_model->update($id, $patch);
             $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', ($kind === 'issues' ? 'Issue' : 'Asset').' removed: '.$gone);
         }
         redirect(admin_url('job-cards/'.$id).'#'.$kind);
+    }
+
+    /** POST i: tick / untick an issue as done (kept in crm_work_orders.issues_done). */
+    public function item_done($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $items = Crm_work_order_model::split_list($wo['issues'] ?? '');
+        $i = (int) $this->input->post('i');
+        if (isset($items[$i])) {
+            $t = $items[$i];
+            $done = Crm_work_order_model::issues_done($wo);
+            $now = !in_array($t, $done, TRUE);
+            $done = $now ? array_merge($done, array($t)) : array_values(array_diff($done, array($t)));
+            $done = array_values(array_intersect(array_unique($done), $items)); // drop texts no longer listed
+            $this->crm_work_order_model->update($id, array('issues_done' => json_encode($done, JSON_UNESCAPED_UNICODE)));
+            $this->crm_work_order_model->log($id, (int) $this->admin['id'], 'details', ($now ? 'Issue done: ' : 'Issue not done: ').$t);
+        }
+        redirect(admin_url('job-cards/'.$id).'#issues');
     }
 
     /** POST multipart photos[] + kind: the advisor adds photos (same storage as the technicians' phones). */

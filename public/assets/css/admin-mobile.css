@@ -278,8 +278,10 @@
 .ok-line .ok-lt span { white-space: nowrap; }
 .ok-line .ok-ls { font-size: .85rem; color: #5f6368; }
 .ok-line .ok-tag { font-size: .78rem; font-weight: 600; }
-/* Issues list: green filled tick instead of the warning icon. */
-.ok-list .mi.ok-ic-ok { color: #2e7d32; font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+/* Issues checklist: tap the box to mark done; ticked = green filled box. */
+.ok-list li .ok-ichk { border: 0; background: none; margin: 0; padding: 0 .1rem; line-height: 1; cursor: pointer; }
+.ok-list li .ok-ichk .mi { color: #9aa0a6; font-size: 1.45rem; }
+.ok-list li.ok-idone .ok-ichk .mi { color: #2e7d32; font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
 /* Done lines: the ticked box shows it; no strike-through (it read as cancelled). */
 .ok-line.ok-done b { text-decoration: none; }
 .ok-line.ok-off b, .ok-line.ok-off .ok-lt span { text-decoration: line-through; color: #8a8f94; }
