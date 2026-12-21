@@ -403,7 +403,7 @@ $ro = html_escape($wo['ro_number']);
 <?= $dlg_open('dlgStart', 'Start working?', $base.'/status'); ?>
     <input type="hidden" name="to" value="in_progress">
     <p><?= $ro; ?> will be marked as In progress for your account and all synced devices.</p>
-    <div class="ok-fld mb-0"><label>Expected delivery</label><input type="datetime-local" name="expected_delivery_at" value="<?= !empty($wo['expected_delivery_at']) ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : date('Y-m-d', strtotime('+1 day')).'T18:00'; ?>"></div>
+    <div class="ok-fld mb-0"><label>Expected delivery (optional) <a href="#" class="small fw-normal ms-1" onclick="var i=this.closest('.ok-fld,.okf').querySelector('input');i.value='';i.dispatchEvent(new Event('change',{bubbles:true}));return false;">Clear</a></label><input type="datetime-local" name="expected_delivery_at" value="<?= !empty($wo['expected_delivery_at']) ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
 <?= $dlg_close('Start working'); ?>
 
 <?= $dlg_open('dlgHold', 'On hold?', $base.'/status'); ?>
@@ -515,7 +515,7 @@ $ro = html_escape($wo['ro_number']);
         <div class="ok-fld"><label>Fuel type</label><select name="fuel_type"><option value="">—</option><?php foreach (array('petrol' => 'Petrol', 'diesel' => 'Diesel', 'cng' => 'CNG', 'electric' => 'Electric', 'hybrid' => 'Hybrid', 'lpg' => 'LPG') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['fuel_type'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
         <div class="ok-fld"><label>Transmission</label><select name="transmission"><option value="">—</option><?php foreach (array('mt' => 'MT', 'at' => 'AT', 'amt' => 'AMT', 'cvt' => 'CVT', 'dct' => 'DCT') as $k => $lbl): ?><option value="<?= $k; ?>" <?= ($wo['transmission'] ?? '') === $k ? 'selected' : ''; ?>><?= $lbl; ?></option><?php endforeach; ?></select></div>
     </div>
-    <div class="ok-fld"><label>Expected delivery</label><input type="datetime-local" name="expected_delivery_at" value="<?= $wo['expected_delivery_at'] ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
+    <div class="ok-fld"><label>Expected delivery (optional) <a href="#" class="small fw-normal ms-1" onclick="var i=this.closest('.ok-fld,.okf').querySelector('input');i.value='';i.dispatchEvent(new Event('change',{bubbles:true}));return false;">Clear</a></label><input type="datetime-local" name="expected_delivery_at" value="<?= $wo['expected_delivery_at'] ? date('Y-m-d\TH:i', strtotime($wo['expected_delivery_at'])) : ''; ?>"></div>
     <label class="form-check small"><input class="form-check-input" type="checkbox" name="notify_customer" value="1" <?= (int) $wo['notify_customer'] ? 'checked' : ''; ?>> <span class="form-check-label">WhatsApp the customer when work starts, the car is ready and when delivered</span></label>
 <?= $dlg_close(); ?>
 

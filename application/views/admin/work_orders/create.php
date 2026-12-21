@@ -164,8 +164,8 @@ foreach ($fuel_types as $k => $l) { if ($guess !== '' && strpos($guess, $k) !== 
     <?php if (!$est_mode): ?>
     <div class="okf">
         <span class="mi" aria-hidden="true">event</span>
-        <label for="wo_eta">Expected delivery</label>
-        <input class="form-control" type="datetime-local" name="expected_delivery_at" id="wo_eta" value="<?= date('Y-m-d', strtotime('+1 day')); ?>T18:00">
+        <label for="wo_eta">Expected delivery (optional) <a href="#" class="small fw-normal ms-1" onclick="var i=this.closest('.ok-fld,.okf').querySelector('input');i.value='';i.dispatchEvent(new Event('change',{bubbles:true}));return false;">Clear</a></label>
+        <input class="form-control" type="datetime-local" name="expected_delivery_at" id="wo_eta" value="">
     </div>
     <?php endif; ?>
 
