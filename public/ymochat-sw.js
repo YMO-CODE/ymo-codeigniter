@@ -21,15 +21,31 @@ self.addEventListener('push', function (e) {
     }));
 });
 
+// Tap on an alert: open its page in the CRM. Links made on another YMO host
+// (e.g. a webhook on booking.) are moved onto this CRM host, because a window
+// can only be navigated within its own site.
+function ymoAlertUrl(raw) {
+    var u;
+    try { u = new URL(raw || '/', self.location.origin); } catch (err) { return self.location.origin + '/'; }
+    if (u.origin === self.location.origin) { return u.href; }
+    var path = u.pathname.replace(/^\/admin(?=\/|$)/, '') || '/';
+    return self.location.origin + path + u.search + u.hash;
+}
+
 self.addEventListener('notificationclick', function (e) {
     e.notification.close();
-    var url = (e.notification.data && e.notification.data.url) || '/';
+    var url = ymoAlertUrl(e.notification.data && e.notification.data.url);
     e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-        for (var i = 0; i < list.length; i++) {
-            var c = list[i];
-            if ('focus' in c) {
-                return c.focus().then(function (w) { return w && 'navigate' in w ? w.navigate(url) : null; }).catch(function () { return self.clients.openWindow(url); });
-            }
+        var mine = list.filter(function (c) { return c.url.indexOf(self.location.origin) === 0; });
+        for (var i = 0; i < mine.length; i++) {
+            if (mine[i].url === url && 'focus' in mine[i]) { return mine[i].focus(); }
+        }
+        var c = mine[0];
+        if (c && 'navigate' in c) {
+            return c.navigate(url).then(function (w) {
+                if (w) { return w.focus(); }
+                return self.clients.openWindow(url);
+            }).catch(function () { return self.clients.openWindow(url); });
         }
         return self.clients.openWindow(url);
     }));

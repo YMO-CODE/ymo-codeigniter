@@ -81,8 +81,13 @@ class Crm_lead_model extends CI_Model
                 ->order_by("FIELD(l.stage, 'new', 'contacted', 'quote_sent', 'booked', 'lost')", '', FALSE)
                 ->order_by('l.id', 'ASC');
         } else {
-            // Default: latest enquiry at the top.
-            $this->db->order_by('l.created_at', 'DESC')->order_by('l.id', 'DESC');
+            // Default: latest enquiry at the top; a new chat message on an older lead counts as new.
+            if (in_array('last_message_at', (array) $this->_column_list(), TRUE)) {
+                $this->db->order_by('COALESCE(GREATEST(l.created_at, l.last_message_at), l.created_at)', 'DESC', FALSE);
+            } else {
+                $this->db->order_by('l.created_at', 'DESC');
+            }
+            $this->db->order_by('l.id', 'DESC');
         }
         $rows = $this->db
             ->limit((int) $limit, (int) $offset)
@@ -255,6 +260,8 @@ class Crm_lead_model extends CI_Model
             'car_model'   => 'VARCHAR(80) NULL',
             'lost_reason' => 'VARCHAR(40) NULL',
             'lost_note'   => 'VARCHAR(500) NULL',
+            // Last Instagram / Messenger message on a lead that already existed (sorts it back to the top).
+            'last_message_at' => 'DATETIME NULL',
         );
         foreach ($want as $col => $def) {
             if (!isset($have[$col])) {
@@ -654,7 +661,9 @@ class Crm_lead_model extends CI_Model
                 );
                 // A repeat message from a known contact: bring the lead back to the top
                 // of its column and alert the team (WhatsApp sends its own message alert).
-                $this->db->where('id', (int) $existing['id'])->update(self::TABLE, array('updated_at' => date('Y-m-d H:i:s')));
+                $this->ensure_columns();
+                $now = date('Y-m-d H:i:s');
+                $this->db->where('id', (int) $existing['id'])->update(self::TABLE, $this->_filter_known_columns(array('updated_at' => $now, 'last_message_at' => $now)));
                 if ($provider !== 'whatsapp') {
                     $this->_announce_chat_message($existing, $body, $channel ?: $provider);
                 }
@@ -940,6 +949,14 @@ class Crm_lead_model extends CI_Model
     protected function _reset_column_cache()
     {
         $this->known_columns = NULL;
+    }
+
+    protected function _column_list()
+    {
+        if ($this->known_columns === NULL) {
+            $this->known_columns = $this->db->table_exists(self::TABLE) ? $this->db->list_fields(self::TABLE) : array();
+        }
+        return $this->known_columns;
     }
 
     protected function _filter_known_columns(array $payload)
