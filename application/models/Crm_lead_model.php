@@ -652,6 +652,12 @@ class Crm_lead_model extends CI_Model
                     $body,
                     $meta
                 );
+                // A repeat message from a known contact: bring the lead back to the top
+                // of its column and alert the team (WhatsApp sends its own message alert).
+                $this->db->where('id', (int) $existing['id'])->update(self::TABLE, array('updated_at' => date('Y-m-d H:i:s')));
+                if ($provider !== 'whatsapp') {
+                    $this->_announce_chat_message($existing, $body, $channel ?: $provider);
+                }
             }
             return (int) $existing['id'];
         }
@@ -753,6 +759,36 @@ class Crm_lead_model extends CI_Model
      * Google click id from a website lead's attribution (raw.utm) → lead columns.
      * Ignored until Crm_ad_click_model has added the columns.
      */
+    /**
+     * Phone alert for a new Instagram / Messenger message on a lead that already exists.
+     * Never blocks or breaks saving the message.
+     */
+    protected function _announce_chat_message(array $lead, $text, $channel)
+    {
+        if (!$this->push_new_leads || is_cli()) {
+            return;
+        }
+        try {
+            $this->load->library('crm_alerts');
+            $id = (int) $lead['id'];
+            $name = trim((string) ($lead['name'] ?? ''));
+            $name = ($name === '' || $name === 'Unknown') ? 'Customer' : $name;
+            $label = stripos((string) $channel, 'messenger') !== FALSE ? 'Messenger' : 'Instagram';
+            $text = trim(preg_replace('/\s+/', ' ', (string) $text));
+            $text = mb_strlen($text) > 90 ? mb_substr($text, 0, 89).'…' : $text;
+            $args = array('💬 '.$label.' message · '.$name, $text !== '' ? $text : 'Open the lead to reply.',
+                admin_url('leads/'.$id), 'lead-'.$id);
+            $owner = (int) ($lead['assigned_to'] ?? 0);
+            if ($owner) {
+                $this->crm_alerts->to(array($owner), $args[0], $args[1], $args[2], $args[3]);
+            } else {
+                $this->crm_alerts->all($args[0], $args[1], $args[2], $args[3]);
+            }
+        } catch (Throwable $e) {
+            log_message('error', '[crm] chat message push failed for #'.(int) ($lead['id'] ?? 0).': '.$e->getMessage());
+        }
+    }
+
     /**
      * Phone alert (CRM app push) for a brand-new lead. Never blocks or breaks saving the lead.
      */
