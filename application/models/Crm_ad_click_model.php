@@ -265,6 +265,11 @@ class Crm_ad_click_model extends CI_Model
 
         $out = array();
         foreach ($rows as $r) {
+            // Only real Google click ids: test/made-up ids make Google flag the
+            // whole upload ("Unparseable gclid").
+            if (!self::is_real_gclid($r['ad_click_id'])) {
+                continue;
+            }
             if (!empty($r['qualified_at']) && $r['qualified_at'] >= $since) {
                 $out[] = array('gclid' => $r['ad_click_id'], 'name' => self::CONV_QUALIFIED, 'time' => $r['qualified_at'], 'value' => 1.0);
             }
@@ -278,6 +283,13 @@ class Crm_ad_click_model extends CI_Model
             }
         }
         return $out;
+    }
+
+    /** A Google click id as Google issues it (e.g. Cj0KCQ…_wcB), not a test value. */
+    public static function is_real_gclid($id)
+    {
+        $id = trim((string) $id);
+        return preg_match('/^[A-Za-z0-9_\-]{40,255}$/', $id) === 1 && stripos($id, 'TEST') !== 0;
     }
 
     /** Ad-attributed leads for the last $days days, newest first (admin check). */
