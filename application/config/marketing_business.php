@@ -59,8 +59,8 @@ return array(
 
     'opening_hours'    => array(
 
-        // Hinjewadi workshop (main listing): open every day except Thursday; Sunday from 8:30 AM (see 'extra').
-        'days'  => array('Monday', 'Tuesday', 'Wednesday', 'Friday', 'Saturday'),
+        // Hinjewadi workshop (main listing): open every day; Sunday from 8:30 AM (see 'extra').
+        'days'  => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'),
 
         'opens' => '09:00',
 
@@ -102,8 +102,8 @@ return array(
 
                     'geo'         => array('latitude' => '18.4442872', 'longitude' => '73.8201239'), // workshop, plus code CRVC+P2 (Dhayari Phata). GBP is named "Warje"; its pin still needs moving here.
 
-                    // Closed on Tuesday.
-                    'opening_hours' => array('days' => array('Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '20:00'),
+                    // Open every day.
+                    'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '20:00'),
 
                 ),
 
@@ -123,7 +123,7 @@ return array(
             'geo'         => array('latitude' => '22.7014375', 'longitude' => '75.9274375'),
 
             // Indore Business Profile: open every day, 9 AM–9 PM.
-            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '21:00'),
+            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:00', 'closes' => '20:00'),
 
         ),
 
@@ -138,8 +138,8 @@ return array(
             // Workshop pin from the Nashik Business Profile (plus code XRH4+33).
             'geo'         => array('latitude' => '19.9777111', 'longitude' => '73.80524'),
 
-            // Nashik Business Profile: Monday–Saturday 9:30 AM–7 PM, closed Sunday.
-            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'), 'opens' => '09:30', 'closes' => '19:00'),
+            // Nashik Business Profile: every day 9:30 AM–8 PM.
+            'opening_hours' => array('days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:30', 'closes' => '20:00'),
 
         ),
 

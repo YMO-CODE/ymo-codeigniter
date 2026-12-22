@@ -17,8 +17,8 @@ class Crm_quick_reply_model extends CI_Model
         array('details', 'Sure {sir}. Please share your car model, fuel type (petrol / diesel / CNG) and your area, and we will send you the exact price.'),
         array('price', "Car service starts from ₹2,499 {sir} (the price depends on the car model).\nWith every service you get FREE wheel alignment or FREE wiper blades."),
         array('pickup', 'We provide free pick-up and drop {sir}. Please share your address and a convenient time.'),
-        array('hinjewadi', "Our Hinjewadi workshop {sir}: Phase 1, Hinjewadi, Pune.\nLocation: https://share.google/zdztabyzbml7l1uvZ\nOpen 9 AM to 8 PM (Sunday from 8:30 AM), closed on Thursday."),
-        array('warje', "Our Warje workshop {sir}: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune.\nLocation: https://share.google/lZb0ckzoHzb9NrFMV\nOpen 9 AM to 8 PM, closed on Tuesday."),
+        array('hinjewadi', "Our Hinjewadi workshop {sir}: Phase 1, Hinjewadi, Pune.\nLocation: https://share.google/zdztabyzbml7l1uvZ\nOpen every day, 9 AM to 8 PM (Sunday from 8:30 AM)."),
+        array('warje', "Our Warje workshop {sir}: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune.\nLocation: https://share.google/lZb0ckzoHzb9NrFMV\nOpen every day, 9 AM to 8 PM."),
         array('booked', 'Your booking is confirmed {sir}. Our team will call you before the pick-up.'),
         array('estimate', 'Sure {sir}, we will share the estimate shortly for your approval.'),
         array('ready', 'Hello {sir}, your car {car} is ready for delivery.'),
@@ -53,6 +53,15 @@ class Crm_quick_reply_model extends CI_Model
             foreach (self::DEFAULTS as $i => $d) {
                 $this->db->insert(self::T, array('shortcut' => $d[0], 'body' => $d[1], 'sort' => ($i + 1) * 10, 'created_at' => date('Y-m-d H:i:s')));
             }
+        }
+        // Dec 2026: all workshops open every day. Updates only replies still using the old wording.
+        foreach (array(
+            ', closed on Thursday.' => '.',
+            'Open 9 AM to 8 PM, closed on Tuesday.' => 'Open every day, 9 AM to 8 PM.',
+            'Open 9 AM to 8 PM (Sunday from 8:30 AM).' => 'Open every day, 9 AM to 8 PM (Sunday from 8:30 AM).',
+        ) as $old => $new) {
+            $this->db->query('UPDATE `'.self::T.'` SET body = REPLACE(body, ?, ?) WHERE body LIKE ?',
+                array($old, $new, '%'.$this->db->escape_like_str($old).'%'));
         }
         return $this->ready = TRUE;
     }

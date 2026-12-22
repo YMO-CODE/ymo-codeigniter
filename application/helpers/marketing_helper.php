@@ -3049,9 +3049,9 @@ if (!function_exists('marketing_schema_graph')) {
 
         $biz = function_exists('marketing_business_config') ? marketing_business_config() : array();
         $hours = !empty($biz['opening_hours']) ? $biz['opening_hours'] : array(
-            'days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'),
+            'days' => array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'),
             'opens' => '09:00',
-            'closes' => '19:00',
+            'closes' => '20:00',
         );
         $graph[] = array(
             '@type'       => array('AutoRepair', 'LocalBusiness'),
@@ -3659,8 +3659,8 @@ if (!function_exists('marketing_llms_txt')) {
         }
         $lines[] = '';
         $lines[] = '## Workshops';
-        $lines[] = '- Pune – Hinjewadi: Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi), Pune 411057. Open every day except Thursday, 9 AM–8 PM (Sunday from 8:30 AM). Page: '.marketing_canonical_url('best-car-services-hinjewadi-pune');
-        $lines[] = '- Pune – Warje / Sinhagad Road: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune 411041. Open Monday and Wednesday–Sunday, 9 AM–8 PM (closed Tuesday). Serves Warje, Karve Nagar, Kothrud, Sinhagad Road, Narhe, Dhayari, Nanded City. Page: '.marketing_canonical_url('car-servicing-in-warje-pune');
+        $lines[] = '- Pune – Hinjewadi: Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi), Pune 411057. Open every day, 9 AM–8 PM (Sunday from 8:30 AM). Page: '.marketing_canonical_url('best-car-services-hinjewadi-pune');
+        $lines[] = '- Pune – Warje / Sinhagad Road: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune 411041. Open every day, 9 AM–8 PM. Serves Warje, Karve Nagar, Kothrud, Sinhagad Road, Narhe, Dhayari, Nanded City. Page: '.marketing_canonical_url('car-servicing-in-warje-pune');
         $lines[] = '- Indore and Nashik: doorstep service with free pick-up and drop. Pages: '.marketing_canonical_url('locations/indore').', '.marketing_canonical_url('locations/nashik');
         $lines[] = '';
         $lines[] = '## Key facts';

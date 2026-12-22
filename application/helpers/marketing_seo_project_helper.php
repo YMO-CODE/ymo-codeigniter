@@ -175,7 +175,7 @@ if (!function_exists('marketing_central_faq_items')) {
             array('topic' => 'Warranty', 'q' => 'Do you offer a service warranty?', 'a' => marketing_business_field('warranty_summary', 'Yes')),
             array('topic' => 'Payment', 'q' => 'When do I pay?', 'a' => marketing_business_field('payment_policy', 'On Delivery')),
             array('topic' => 'Parts', 'q' => 'Do you use genuine parts?', 'a' => marketing_business_field('parts_policy', 'Yes')),
-            array('topic' => 'Contact', 'q' => 'What is the best number to reach YMO?', 'a' => 'Call '.$phone.' or use the contact form — Mon–Sat, 9 AM to 8 PM IST.'),
+            array('topic' => 'Contact', 'q' => 'What is the best number to reach YMO?', 'a' => 'Call '.$phone.' or use the contact form — every day, 9 AM to 8 PM IST.'),
         );
     }
 }
@@ -563,7 +563,7 @@ if (!function_exists('marketing_oil_change_service_body_html')) {
         $footer = '<div class="ymo-v2-supplement-meta">'
             .'<p class="ymo-v2-supplement-meta__hours md-body-md mb-0">'
             .'<span class="mi mi-sm mi-leading" aria-hidden="true">schedule</span>'
-            .'Open now slots: Mon–Sat 9 AM – 8 PM · Call '.html_escape($phone).'</p>'
+            .'Open every day 9 AM – 8 PM · Call '.html_escape($phone).'</p>'
             .'<p class="ymo-v2-supplement-meta__links md-body-md mb-0">'
             .'<a href="/'.$hub.'">Car service in '.$city_name.'</a> · '
             .'<a href="/services/complete-car-servicing'.($city_slug === 'pune' ? '' : '-in-'.$city_slug).'">Complete servicing</a>'
@@ -602,7 +602,7 @@ if (!function_exists('marketing_expansion_pages')) {
             $pages[$path] = array(
                 'title'            => 'Car Oil Change in '.$meta['name'].' | From ₹'.$meta['from'].' | YMO',
                 'meta_title'       => 'Oil Change in '.$meta['name'].' | From ₹'.$meta['from'].' | YMO',
-                'meta_description' => 'Doorstep oil change in '.$meta['name'].' from ₹'.$meta['from'].'. Oil, filter, checks — book online. Open Mon–Sat. Your Mechanic Online.',
+                'meta_description' => 'Doorstep oil change in '.$meta['name'].' from ₹'.$meta['from'].'. Oil, filter, checks — book online. Open every day. Your Mechanic Online.',
                 'h1'               => 'Car oil change in '.$meta['name'],
                 'intro'            => 'Express oil and filter change with free pick-up — ideal for "oil change near me" bookings.',
                 'body'             => marketing_oil_change_service_body_html($meta['city'], $meta['name']),
@@ -1097,14 +1097,14 @@ if (!function_exists('marketing_locality_uniqueness_placeholder_html')) {
                 .html_escape($facts['landmarks']).'. Share your society, office, or shop name plus a pin — our driver calls before arrival.</p>';
             if ($facts['drive_context'] !== '') {
                 $html .= '<p class="md-body-md mb-3"><strong>Timing:</strong> '.html_escape($facts['drive_context']).' '
-                    .($facts['hours'] !== '' ? html_escape($facts['hours']) : 'Same-day slots Mon–Sat, 9 AM–8 PM.').'</p>';
+                    .($facts['hours'] !== '' ? html_escape($facts['hours']) : 'Same-day slots every day, 9 AM–8 PM.').'</p>';
             }
             if ($facts['local_jobs'] !== '') {
                 $html .= '<p class="md-body-md mb-3"><strong>Often booked here:</strong> '.html_escape($facts['local_jobs']).'</p>';
             }
         } else {
             $html .= '<p class="md-body-md mb-3">Free pick-up and drop across '.$label.' and nearby streets in '.$city_name.'. '
-                .'Same-day slots Mon–Sat, 9 AM–8 PM; we call before collection.</p>';
+                .'Same-day slots every day, 9 AM–8 PM; we call before collection.</p>';
         }
         $html .= '<p class="md-body-md mb-0"><a href="/locations/'.$city_slug.'">All '.$city_name.' areas</a> · '
             .'<a href="/services">Service catalogue</a> · <a href="/brands">Brands we service</a>.</p></div>';
@@ -1342,7 +1342,7 @@ if (!function_exists('marketing_apply_keyword_targets_once')) {
         $workshop = array(
             'pune'   => 'Our workshops are in Rajiv Gandhi Infotech Park, Phase 1, Hinjewadi (Hinjawadi) and Dhayari Phata, Sinhagad Road (for Warje)',
             'indore' => 'Your car is serviced at our Indore workshop, open every day from 9 AM to 9 PM',
-            'nashik' => 'Your car is serviced at our Nashik Road workshop on Wadala Road, behind Inox Theatre, Bodhale Nagar (open Monday to Saturday, 9:30 AM–7 PM)',
+            'nashik' => 'Your car is serviced at our Nashik Road workshop on Wadala Road, behind Inox Theatre, Bodhale Nagar (open every day, 9:30 AM–8 PM)',
         );
         $link = function ($href, $text) {
             return '<a href="/'.html_escape(ltrim($href, '/')).'">'.$text.'</a>';

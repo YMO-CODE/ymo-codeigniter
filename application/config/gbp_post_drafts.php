@@ -19,7 +19,7 @@ $config['gbp_post_drafts'] = array(
 
 Drive in, or book a free pick-up from your office gate or society anywhere in Hinjewadi Phase 1, 2 or 3. You approve the estimate before any work starts, and we send WhatsApp photos and videos as the job happens.
 
-Open every day except Thursday, 9 AM to 8 PM (Sunday from 8:30 AM)."),
+Open every day, 9 AM to 8 PM (Sunday from 8:30 AM)."),
 
     array('workshops' => 'hinjewadi', 'cta' => 'BOOK', 'photo' => $P.'hinjewadi-two-post-lifts.jpg', 'summary' =>
 "Due for a service? Complete car servicing at our Hinjewadi workshop starts from ₹2,499 (SUVs from ₹2,999).
@@ -60,7 +60,7 @@ For most bookings you pay after the car is delivered back, once you've seen the 
     array('workshops' => 'hinjewadi', 'cta' => 'CALL', 'photo' => $P.'hinjewadi-workshop-floor-wide.jpg', 'summary' =>
 "Weekdays too busy? Our Hinjewadi workshop is open on Sundays from 8:30 AM.
 
-We're open every day except Thursday, 9 AM to 8 PM, and from 8:30 AM on Sundays. Bring your car in over the weekend or book a free pick-up from your society in Hinjewadi Phase 1, 2 or 3. Most services are ready the same day."),
+We're open every day, 9 AM to 8 PM, and from 8:30 AM on Sundays. Bring your car in over the weekend or book a free pick-up from your society in Hinjewadi Phase 1, 2 or 3. Most services are ready the same day."),
 
     array('workshops' => 'hinjewadi', 'cta' => 'BOOK', 'photo' => $P.'hinjewadi-lifts-and-bays.jpg', 'summary' =>
 "From a Maruti Swift to a Mercedes-Benz, we service all brands at our Hinjewadi workshop: Maruti, Hyundai, Tata, Honda, Toyota, Kia, Mahindra, Skoda, Volkswagen, BMW, Mercedes-Benz and Audi.

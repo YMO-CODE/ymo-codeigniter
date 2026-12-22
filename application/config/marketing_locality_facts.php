@@ -21,7 +21,7 @@ return array(
             'landmarks'     => 'Rajiv Gandhi Infotech Park Phases 1–3, Marunji Road, and Hinjawadi Gaon',
             'drive_context' => 'We collect from tech-park gates and residential towers; off-peak workshop run is typically 20–35 minutes.',
             'local_jobs'    => 'Saturday slot demand from shift workers, AC performance checks before summer, and quick oil changes between project deadlines.',
-            'hours'         => 'Open every day except Thursday, 9 AM–8 PM (Sunday from 8:30 AM).',
+            'hours'         => 'Open every day, 9 AM–8 PM (Sunday from 8:30 AM).',
         ),
         'aundh' => array(
             'landmarks'     => 'Aundh Gaon, ITI Road, and Parihar Chowk',
@@ -82,7 +82,7 @@ return array(
             'landmarks'     => 'Warje Malwadi, Karvenagar bridge, Dhayari Phata, and Sinhagad Road',
             'drive_context' => 'Our workshop is at Dhayari Phata on Sinhagad Road, so pick-ups from Warje, Karve Nagar, Narhe and Dhayari are short local runs.',
             'local_jobs'    => 'Monsoon brake checks, AC servicing before summer, and clutch wear from Sinhagad Road and Chandni Chowk traffic.',
-            'hours'         => 'Open Monday and Wednesday to Sunday, 9 AM–8 PM (closed Tuesday).',
+            'hours'         => 'Open every day, 9 AM–8 PM.',
         ),
     ),
     'indore' => array(

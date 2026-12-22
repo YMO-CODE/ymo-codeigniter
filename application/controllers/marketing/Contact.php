@@ -16,7 +16,7 @@ class Contact extends Marketing_Controller
     {
         $this->page_meta = array(
             'title'            => 'Contact Us',
-            'meta_description' => 'Contact Your Mechanic Online - call, email, or send an enquiry. Mon–Sat 9 AM to 8 PM.',
+            'meta_description' => 'Contact Your Mechanic Online - call, email, or send an enquiry. Open every day, 9 AM to 8 PM.',
             'h1'               => 'Contact us',
             'canonical_path'   => 'contact-us',
         );
