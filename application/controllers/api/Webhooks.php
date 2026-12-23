@@ -146,6 +146,7 @@ class Webhooks extends CI_Controller
                     'direction'     => 'in',
                     'kind'          => (string) ($msg['raw']['type'] ?? 'text'),
                     'body'          => $msg['text'],
+                    'media_path'    => crm_whatsapp_media_ref($msg['raw']),
                     'status'        => 'received',
                 ));
                 if (crm_whatsapp_is_opt_out($msg['text'])) {

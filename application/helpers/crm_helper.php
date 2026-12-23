@@ -400,6 +400,19 @@ if (!function_exists('crm_normalize_whatsapp_payloads')) {
     }
 }
 
+if (!function_exists('crm_whatsapp_media_ref')) {
+    /** "wa:<media id>" for an inbound photo / video / document / voice note / sticker, else NULL. */
+    function crm_whatsapp_media_ref($raw)
+    {
+        $type = (string) ($raw['type'] ?? '');
+        if (!in_array($type, array('image', 'video', 'document', 'audio', 'sticker'), TRUE)) {
+            return NULL;
+        }
+        $id = (string) ($raw[$type]['id'] ?? '');
+        return preg_match('/^\d+$/', $id) ? 'wa:'.$id : NULL;
+    }
+}
+
 if (!function_exists('crm_whatsapp_message_text')) {
     /**
      * Readable text for an inbound WhatsApp Cloud API message: text body,

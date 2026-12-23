@@ -17,6 +17,44 @@ $label = function ($m) {
     }
     return '['.($m['kind'] ?: 'message').']';
 };
+// Photo / video / PDF / voice note in a message: shown inline in the bubble.
+$media_kind = function ($m) {
+    $path = (string) ($m['media_path'] ?? '');
+    if ($path === '') {
+        return '';
+    }
+    $k = (string) $m['kind'];
+    if (in_array($k, array('image', 'sticker', 'video', 'audio', 'document'), TRUE)) {
+        return $k;
+    }
+    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+    if (in_array($ext, array('jpg', 'jpeg', 'png', 'webp', 'gif'), TRUE)) { return 'image'; }
+    if (in_array($ext, array('mp4', '3gp'), TRUE)) { return 'video'; }
+    if (in_array($ext, array('ogg', 'mp3', 'aac', 'amr', 'm4a'), TRUE)) { return 'audio'; }
+    return $ext === 'pdf' ? 'document' : '';
+};
+$media_html = function ($m) use ($media_kind) {
+    $k = $media_kind($m);
+    if ($k === '') {
+        return '';
+    }
+    $u = html_escape(admin_url('inbox/media/'.(int) $m['id']));
+    switch ($k) {
+        case 'image':
+        case 'sticker':
+            return '<a href="'.$u.'" target="_blank" rel="noopener" class="ymo-bubble-media"><img src="'.$u.'" alt="Photo" loading="lazy" style="display:block;max-width:100%;width:260px;max-height:320px;object-fit:cover;border-radius:.5rem" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'small ymo-muted\',textContent:\'Photo no longer available\'}))"></a>';
+        case 'video':
+            return '<video src="'.$u.'" controls preload="metadata" style="display:block;max-width:100%;width:260px;border-radius:.5rem"></video>';
+        case 'audio':
+            return '<audio src="'.$u.'" controls preload="none" style="max-width:100%"></audio>';
+        default:
+            return '<a href="'.$u.'" target="_blank" rel="noopener" class="d-inline-flex align-items-center gap-1"><span class="mi mi-sm">description</span>Open document</a>';
+    }
+};
+// The "[Image received]" placeholder is not needed when the photo itself is shown.
+$strip_media_label = function ($text) {
+    return trim(preg_replace('/^\[(Image|Video|Document|Voice note) received(:[^\]]*)?\]\s*/u', '', (string) $text));
+};
 // WhatsApp formatting: *bold*, _italic_, ~strike~; everything escaped first.
 $wa_format = function ($text) {
     $h = html_escape((string) $text);
@@ -193,7 +231,9 @@ $ticks = array('queued' => 'schedule', 'sent' => 'done', 'delivered' => 'done_al
                                 if ($m['kind'] === 'template' && $m['template_name']) { echo ' · '.html_escape($m['template_name']); }
                             ?></div>
                         <?php endif; ?>
-                        <div class="ymo-bubble-text"><?= $wa_format($label($m)); ?></div>
+                        <?php $mh = $media_html($m); $txt = $mh !== '' ? $strip_media_label($label($m)) : $label($m); ?>
+                        <?php if ($mh !== ''): ?><div class="mb-1"><?= $mh; ?></div><?php endif; ?>
+                        <?php if ($txt !== '' && !($mh !== '' && preg_match('/^\[[a-z_]+\]$/', $txt))): ?><div class="ymo-bubble-text"><?= $wa_format($txt); ?></div><?php endif; ?>
                         <div class="ymo-bubble-meta">
                             <?= html_escape(date('h:i A', strtotime($m['created_at']))); ?>
                             <?php if ($m['direction'] === 'out'): ?>

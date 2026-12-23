@@ -283,4 +283,65 @@ class Inbox extends Crm_Controller
         $qs = array_intersect_key($_GET, array_flip(array('show', 'q', 'page')));
         return $qs ? '?'.http_build_query($qs) : '';
     }
+
+    /**
+     * GET inbox/media/{message id}: the photo / video / PDF / voice note in a WhatsApp message.
+     * Customer media is fetched from Meta once, then kept in private storage
+     * (Meta deletes it after about 30 days).
+     */
+    public function media($id)
+    {
+        $this->require_perm('leads.view');
+        $this->load->helper('media');
+        $m = $this->crm_wa_message_model->find($id);
+        $path = $m ? (string) $m['media_path'] : '';
+        if ($path === '') {
+            show_404();
+        }
+        $types = array('jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
+            'gif' => 'image/gif', 'pdf' => 'application/pdf', 'mp4' => 'video/mp4', '3gp' => 'video/3gpp',
+            'ogg' => 'audio/ogg', 'mp3' => 'audio/mpeg', 'aac' => 'audio/aac', 'amr' => 'audio/amr', 'm4a' => 'audio/mp4');
+        if (strpos($path, 'wa:') === 0) {
+            $got = $this->crm_messaging->download_whatsapp_media(substr($path, 3));
+            if (!$got) {
+                show_error('This file is no longer available on WhatsApp.', 404);
+            }
+            $mime = strtolower(trim(explode(';', $got['mime'])[0]));
+            $ext = array_search($mime, $types, TRUE) ?: 'bin';
+            $key = 'whatsapp/inbound/'.date('Y/m', strtotime($m['created_at'])).'/'.(int) $m['id'].'.'.$ext;
+            $stored = ymo_media_put_bytes('private', $key, $got['bytes'], $mime);
+            if ($stored === NULL) {
+                $rel = 'storage/'.$key;
+                $abs = ymo_media_local_abs($rel);
+                if (!is_dir(dirname($abs))) {
+                    @mkdir(dirname($abs), 0775, TRUE);
+                }
+                $stored = @file_put_contents($abs, $got['bytes']) !== FALSE ? $rel : NULL;
+            }
+            if ($stored !== NULL) {
+                $this->db->where('id', (int) $m['id'])->update(Crm_wa_message_model::TABLE, array('media_path' => $stored));
+            }
+            header('Content-Type: '.$mime);
+            header('Content-Disposition: inline; filename="whatsapp-'.(int) $m['id'].'.'.$ext.'"');
+            header('Content-Length: '.strlen($got['bytes']));
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, max-age=86400');
+            echo $got['bytes'];
+            exit;
+        }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (!isset($types[$ext])) {
+            show_404();
+        }
+        list($scope, $key) = Media_store::parse($path);
+        if ($scope === NULL) {
+            // Local files must stay inside storage/whatsapp.
+            $base = realpath(rtrim(FCPATH, '/\\').'/../storage/whatsapp');
+            $file = realpath(ymo_media_local_abs($path));
+            if (!$base || !$file || strpos($file, $base) !== 0) {
+                show_404();
+            }
+        }
+        ymo_media_send($path, $types[$ext], basename($path), 'inline', 'private, max-age=86400');
+    }
 }

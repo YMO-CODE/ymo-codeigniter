@@ -267,6 +267,47 @@ class Crm_messaging
     }
 
     /**
+     * Download a media file a customer sent us (image, video, document, audio, sticker).
+     * Meta keeps it about 30 days.
+     *
+     * @return array|null array('bytes' => string, 'mime' => string)
+     */
+    public function download_whatsapp_media($media_id)
+    {
+        if (!$this->_wa_ready() || !preg_match('/^\d+$/', (string) $media_id)) {
+            return NULL;
+        }
+        $ch = curl_init($this->_graph_url((string) $media_id));
+        curl_setopt_array($ch, array(
+            CURLOPT_RETURNTRANSFER => TRUE,
+            CURLOPT_HTTPHEADER     => array('Authorization: Bearer '.$this->_wa_token()),
+            CURLOPT_TIMEOUT        => 20,
+        ));
+        $meta = $this->_exec($ch);
+        if (!$meta || empty($meta['url'])) {
+            return NULL;
+        }
+        $ch = curl_init((string) $meta['url']);
+        curl_setopt_array($ch, array(
+            CURLOPT_RETURNTRANSFER => TRUE,
+            CURLOPT_FOLLOWLOCATION => TRUE,
+            CURLOPT_HTTPHEADER     => array('Authorization: Bearer '.$this->_wa_token()),
+            CURLOPT_USERAGENT      => 'YMO-CRM/1.0',
+            CURLOPT_TIMEOUT        => 60,
+        ));
+        $bytes = curl_exec($ch);
+        $http  = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err   = curl_error($ch);
+        curl_close($ch);
+        if ($err || $http >= 400 || !is_string($bytes) || $bytes === '') {
+            $this->last_error = 'Media download failed: HTTP '.$http.' '.$err;
+            log_message('error', '[crm_messaging] '.$this->last_error);
+            return NULL;
+        }
+        return array('bytes' => $bytes, 'mime' => (string) ($meta['mime_type'] ?? 'application/octet-stream'));
+    }
+
+    /**
      * Pull all message templates for the WhatsApp Business Account.
      *
      * @return array[]|null Raw template objects from Meta, NULL on failure.
