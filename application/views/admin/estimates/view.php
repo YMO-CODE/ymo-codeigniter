@@ -20,6 +20,8 @@ $st_at = $st === 'converted' ? $est['converted_at'] : (in_array($st, array('appr
 $car = trim($est['vehicle_number'].' • '.$est['vehicle_make'].' • '.$est['vehicle_variant'], ' •');
 $wa_text = 'Hello '.$est['customer_name'].', here is the estimate '.$est['es_number'].' for your car '.$est['vehicle_number'].': '.Work_order_customer::rupees($est['grand_total']).'. Please open the link to see the details and approve: '.$link;
 $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
+$workshops = (array) ($workshops ?? array());
+$wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $workshops[$est['workshop']]['label'] : '';
 ?>
 <div class="okw">
 <div class="okw-top">
@@ -60,6 +62,7 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
             <div class="ok-cn"><?= html_escape($est['customer_name']); ?></div>
             <div class="ok-cc"><?= html_escape($car); ?></div>
         </div>
+        <?php if ($edit): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#esCust" aria-label="Change customer and car"><span class="mi">edit</span></button><?php endif; ?>
     </div>
     <?php if ($mobile !== ''): ?>
     <div class="ok-chips">
@@ -68,6 +71,10 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
         <a class="c-wa" href="https://wa.me/91<?= $mobile; ?>" target="_blank" rel="noopener"><span class="mi">chat</span>WhatsApp</a>
     </div>
     <?php endif; ?>
+    <div class="ok-kv">
+        <div class="ok-kvg"><div><div class="k">Workshop</div><div class="v"><?= $wsname !== '' ? html_escape($wsname) : '--'; ?></div></div></div>
+        <?php if ($edit): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#esDetails" aria-label="Change workshop"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
     <div class="ok-kv">
         <div class="ok-kvg"><div><div class="k">Odometer</div><div class="v"><?= $est['odometer_km'] !== NULL ? number_format((int) $est['odometer_km']).' KMs' : '--'; ?></div></div><div><div class="k">Fuel indicator</div><div class="v"><?= $fuel_txt; ?></div></div></div>
         <?php if ($edit): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#esDetails" aria-label="Change"><span class="mi">edit</span></button><?php endif; ?>
@@ -184,6 +191,7 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
     <?= form_open($base.'/update'); ?>
     <div class="modal-header pb-1"><h5 class="modal-title">Vehicle details</h5></div>
     <div class="modal-body pt-2">
+        <div class="ok-fld"><label>Workshop</label><select name="workshop"><option value="">—</option><?php foreach ($workshops as $slug => $w): ?><option value="<?= html_escape($slug); ?>" <?= $est['workshop'] === $slug ? 'selected' : ''; ?>><?= html_escape($w['label']); ?></option><?php endforeach; ?></select></div>
         <div class="ok-grid2"><div class="ok-fld"><label>Odometer (KMs)</label><input type="number" min="0" name="odometer_km" value="<?= html_escape((string) $est['odometer_km']); ?>"></div>
         <div class="ok-fld"><label>Fuel %</label><input type="number" min="0" max="100" name="fuel_pct" value="<?= html_escape((string) $est['fuel_pct']); ?>"></div></div>
         <div class="ok-fld"><label>Customer remark</label><textarea name="remark" rows="3" maxlength="3000"><?= html_escape((string) $est['remark']); ?></textarea></div>
@@ -191,6 +199,25 @@ $fuel_txt = $est['fuel_pct'] !== NULL ? (int) $est['fuel_pct'].'%' : '--';
     <div class="modal-footer pt-0"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button><button class="btn btn-link">Save</button></div>
     <?= form_close(); ?>
 </div></div></div>
+
+<?php if ($edit): ?>
+<div class="modal fade ok-dlg" id="esCust" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <?= form_open($base.'/customer-car'); ?>
+    <div class="modal-header pb-1"><h5 class="modal-title">Customer &amp; car</h5></div>
+    <div class="modal-body pt-2">
+        <div class="ok-grid2">
+            <div class="ok-fld"><label>Customer name</label><input name="name" maxlength="120" required value="<?= html_escape((string) $est['customer_name']); ?>"></div>
+            <div class="ok-fld"><label>Mobile</label><input name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required value="<?= html_escape($mobile); ?>"></div>
+            <div class="ok-fld"><label>Registration number</label><input name="vehicle_number" maxlength="20" required style="text-transform:uppercase" value="<?= html_escape((string) $est['vehicle_number']); ?>"></div>
+            <div class="ok-fld"><label>Make</label><select name="make_id"><?php foreach ((array) ($makes ?? array()) as $mk): ?><option value="<?= (int) $mk['id']; ?>" <?= strcasecmp((string) $mk['name'], (string) $est['vehicle_make']) === 0 ? 'selected' : ''; ?>><?= html_escape($mk['name']); ?></option><?php endforeach; ?></select></div>
+        </div>
+        <div class="ok-fld"><label>Model</label><input name="variant" maxlength="120" required value="<?= html_escape((string) $est['vehicle_variant']); ?>"></div>
+        <p class="small ymo-muted mb-0">Saved on the customer and car, so their work orders and invoices show it too.</p>
+    </div>
+    <div class="modal-footer pt-0"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button><button class="btn btn-link">Save</button></div>
+    <?= form_close(); ?>
+</div></div></div>
+<?php endif; ?>
 
 <?php $this->load->view('admin/work_orders/_item_picker', array('base' => $base, 'noun' => 'Estimate')); ?>
 <?php endif; ?>

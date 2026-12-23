@@ -225,7 +225,67 @@ class Bookings extends Admin_Controller
             'can_edit'  => function_exists('crm_can') ? crm_can('bookings.edit') : TRUE,
             'wa'        => $this->_wa_panel_data($booking),
             'work_order' => $this->_work_order_for($id),
+            'packages'  => $this->package_model->list_active(FALSE),
+            'makes'     => $this->_makes(),
         ));
+    }
+
+    /** POST: fix any booking detail after saving: customer, car, package, preferred date, remarks. */
+    public function update_details($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->require_perm('bookings.manage');
+        if ($this->input->method() !== 'post') { show_error('Method not allowed', 405); }
+        $booking = $this->booking_model->find($id);
+        if (!$booking) { show_404(); }
+
+        $this->load->model('crm_work_order_model');
+        $in = array();
+        foreach (array('name', 'mobile', 'vehicle_number', 'make_id', 'variant') as $k) {
+            if ($this->input->post($k) !== NULL) { $in[$k] = $this->input->post($k); }
+        }
+        $res = $this->crm_work_order_model->update_customer_car((int) $booking['user_id'], (int) $booking['vehicle_id'], $in);
+        if ($res['error']) {
+            $this->flash('error', $res['error']);
+            redirect(admin_url('bookings/'.$id));
+        }
+        $changes = $res['changes'];
+
+        $d = array();
+        $pkg_id = (int) $this->input->post('package_id');
+        if ($pkg_id > 0 && $pkg_id !== (int) $booking['package_id']) {
+            $pkg = $this->package_model->find($pkg_id);
+            if ($pkg) {
+                $d['package_id'] = $pkg_id;
+                $d['package_snapshot'] = $this->package_model->snapshot($pkg);
+                $changes[] = 'Package';
+            }
+        }
+        if ($this->input->post('preferred_date') !== NULL) {
+            $pd = trim((string) $this->input->post('preferred_date'));
+            $pd = $pd !== '' && strtotime($pd) ? date('Y-m-d', strtotime($pd)) : NULL;
+            if ($pd !== ($booking['preferred_date'] ?: NULL)) { $d['preferred_date'] = $pd; $changes[] = 'Preferred date'; }
+        }
+        if ($this->input->post('remarks') !== NULL) {
+            $rm = trim((string) $this->input->post('remarks'));
+            $rm = $rm !== '' ? $rm : NULL;
+            if ($rm !== ($booking['remarks'] !== '' ? $booking['remarks'] : NULL)) { $d['remarks'] = $rm; $changes[] = 'Remarks'; }
+        }
+        if ($d) {
+            $d['updated_at'] = date('Y-m-d H:i:s');
+            $this->db->where('id', (int) $id)->update('bookings', $d);
+        }
+        if ($changes) {
+            $this->audit->log('admin', $this->admin['id'], 'booking.update_details', 'booking', (int) $id, array('changes' => $changes));
+        }
+        $this->flash('success', $changes ? 'Saved: '.implode(', ', $changes).'.' : 'Nothing changed.');
+        redirect(admin_url('bookings/'.$id));
+    }
+
+    protected function _makes()
+    {
+        $this->load->model('vehicle_model');
+        return $this->vehicle_model->makes();
     }
 
     public function update_status($id)

@@ -101,6 +101,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
         $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
         $route[$p.'job-cards/(:num)/customer-address'] = 'admin/work_orders/customer_address/$1';
+        $route[$p.'job-cards/(:num)/customer-car'] = 'admin/work_orders/customer_car/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
         $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
         $route[$p.'job-cards/(:num)/items/done'] = 'admin/work_orders/item_done/$1';
@@ -109,6 +110,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';
         $route[$p.'estimates/(:num)'] = 'admin/estimates/view/$1';
         $route[$p.'estimates/(:num)/update'] = 'admin/estimates/update/$1';
+        $route[$p.'estimates/(:num)/customer-car'] = 'admin/estimates/customer_car/$1';
         $route[$p.'estimates/(:num)/status'] = 'admin/estimates/status/$1';
         $route[$p.'estimates/(:num)/approve'] = 'admin/estimates/approve/$1';
         $route[$p.'estimates/(:num)/copy'] = 'admin/estimates/copy/$1';
@@ -119,6 +121,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'estimates/(:num)/lines/(:num)/toggle'] = 'admin/estimates/line_toggle/$1/$2';
     }
     $route['bookings/(:num)/status']          = 'admin/bookings/update_status/$1';
+    $route['bookings/(:num)/details'] = 'admin/bookings/update_details/$1';
     $route['bookings/(:num)/send-review']     = 'admin/bookings/send_review/$1';
     $route['bookings/(:num)/invoice']         = 'admin/bookings/create_invoice/$1';
     $route['bookings/(:num)/invoice/(:num)/edit'] = 'admin/bookings/edit_invoice/$1/$2';
@@ -344,6 +347,7 @@ if (ymo_is_admin_host_request()) {
     $route['admin/work-orders/new'] = 'admin/work_orders/create';
     $route['admin/work-orders/(:num)'] = 'admin/work_orders/view/$1';
     $route['admin/bookings/(:num)/status']     = 'admin/bookings/update_status/$1';
+    $route['admin/bookings/(:num)/details'] = 'admin/bookings/update_details/$1';
     $route['admin/bookings/(:num)/send-review'] = 'admin/bookings/send_review/$1';
     $route['admin/bookings/(:num)/invoice'] = 'admin/bookings/create_invoice/$1';
     $route['admin/bookings/(:num)/invoice/(:num)/edit'] = 'admin/bookings/edit_invoice/$1/$2';
@@ -685,6 +689,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'job-cards/(:num)/assign'] = 'admin/work_orders/assign/$1';
         $route[$p.'job-cards/(:num)/field'] = 'admin/work_orders/field/$1';
         $route[$p.'job-cards/(:num)/customer-address'] = 'admin/work_orders/customer_address/$1';
+        $route[$p.'job-cards/(:num)/customer-car'] = 'admin/work_orders/customer_car/$1';
         $route[$p.'job-cards/(:num)/items/add'] = 'admin/work_orders/item_add/$1';
         $route[$p.'job-cards/(:num)/items/remove'] = 'admin/work_orders/item_remove/$1';
         $route[$p.'job-cards/(:num)/items/done'] = 'admin/work_orders/item_done/$1';
@@ -693,6 +698,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'estimates/from-wo/(:num)'] = 'admin/estimates/from_work_order/$1';
         $route[$p.'estimates/(:num)'] = 'admin/estimates/view/$1';
         $route[$p.'estimates/(:num)/update'] = 'admin/estimates/update/$1';
+        $route[$p.'estimates/(:num)/customer-car'] = 'admin/estimates/customer_car/$1';
         $route[$p.'estimates/(:num)/status'] = 'admin/estimates/status/$1';
         $route[$p.'estimates/(:num)/approve'] = 'admin/estimates/approve/$1';
         $route[$p.'estimates/(:num)/copy'] = 'admin/estimates/copy/$1';
@@ -703,6 +709,7 @@ if (ymo_is_admin_host_request()) {
         $route[$p.'estimates/(:num)/lines/(:num)/toggle'] = 'admin/estimates/line_toggle/$1/$2';
     }
     $route['admin/bookings/(:num)/status'] = 'admin/bookings/update_status/$1';
+    $route['admin/bookings/(:num)/details'] = 'admin/bookings/update_details/$1';
     $route['admin/bookings/(:num)/send-review'] = 'admin/bookings/send_review/$1';
     $route['admin/bookings/(:num)/invoice'] = 'admin/bookings/create_invoice/$1';
     $route['admin/bookings/(:num)/invoice/(:num)/edit'] = 'admin/bookings/edit_invoice/$1/$2';

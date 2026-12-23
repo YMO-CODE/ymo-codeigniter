@@ -96,6 +96,9 @@ $tlico = function ($e) use ($S) {
             </ul>
         </div>
     </div>
+    <?php if (isset($invoice['workshop']) && (string) $invoice['workshop'] !== (string) $wo['workshop']): ?>
+        <div class="alert alert-warning small py-2 px-3 m-0 rounded-0">The workshop was changed after this invoice was made, so the invoice still shows <?= html_escape($workshops[$invoice['workshop']]['label'] ?? 'the old workshop'); ?>. Cancel it on the invoice page and generate it again.</div>
+    <?php endif; ?>
     <?php if (abs((float) $invoice['grand_total'] - round((float) $wo['grand_total'])) >= 1): ?>
         <div class="alert alert-warning small py-2 px-3 m-0 rounded-0">The work order total (<?= $ifmt($wo['grand_total']); ?>) changed after this invoice. Cancel it on the invoice page and generate it again if the bill should change.</div>
     <?php endif; ?>
@@ -132,9 +135,11 @@ $tlico = function ($e) use ($S) {
             <?php if (trim((string) ($wo['customer_address'] ?? '')) !== ''): ?><div class="ok-cc ymo-muted small"><span class="mi mi-sm" aria-hidden="true">home</span> <?= html_escape($wo['customer_address']); ?></div><?php elseif ($can): ?><div class="ok-cc small"><a href="#" data-bs-toggle="modal" data-bs-target="#dlgAddr">+ Add address</a></div><?php endif; ?>
             <?php if ($wsname !== '' || !empty($wo['booking_id'])): ?><div class="ok-cc ymo-muted small"><?= html_escape($wsname); ?><?php if (!empty($wo['booking_id'])): ?> · <?php if (crm_can('bookings.manage')): ?><a href="<?= admin_url('bookings/'.(int) $wo['booking_id']); ?>">Booking <?= html_escape($wo['booking_reference']); ?></a><?php else: ?>Booking <?= html_escape($wo['booking_reference']); ?><?php endif; ?><?php endif; ?></div><?php endif; ?>
         </div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgCust" aria-label="Change customer and car"><span class="mi">edit</span></button><?php endif; ?>
         <div class="dropdown">
             <button class="ok-more" type="button" data-bs-toggle="dropdown" aria-label="Customer options"><span class="mi">more_vert</span></button>
             <ul class="dropdown-menu dropdown-menu-end">
+                <?php if ($can): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgCust">Customer &amp; car details</button></li><?php endif; ?>
                 <?php if (crm_can('contacts.view')): ?><li><a class="dropdown-item" href="<?= admin_url('customers?q='.rawurlencode($mobile)); ?>">Customer</a></li><?php endif; ?>
                 <?php if ($can): ?><li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgAddr">Customer address</button></li><?php endif; ?>
                 <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#dlgHistory">This car's earlier work orders</button></li>
@@ -148,6 +153,13 @@ $tlico = function ($e) use ($S) {
         <a class="c-wa" href="https://wa.me/91<?= $mobile; ?>" target="_blank" rel="noopener"><span class="mi">chat</span>WhatsApp</a>
     </div>
     <?php endif; ?>
+    <div class="ok-kv">
+        <div class="ok-kvg">
+            <div><div class="k">Workshop</div><div class="v"><?= $wsname !== '' ? html_escape($wsname) : '--'; ?></div></div>
+            <div><div class="k">Booking type</div><div class="v"><?= html_escape(array('workshop' => 'Walk-in', 'pickup' => 'Our pick-up', 'doorstep' => 'Doorstep')[$wo['booking_type']] ?? '--'); ?></div></div>
+        </div>
+        <?php if ($can): ?><button class="ok-pen" type="button" data-bs-toggle="modal" data-bs-target="#dlgJob" aria-label="Change workshop and job details"><span class="mi">edit</span></button><?php endif; ?>
+    </div>
     <div class="ok-kv">
         <div class="ok-kvg">
             <div><div class="k">Odometer</div><div class="v"><?= $wo['odometer_km'] !== NULL ? number_format((int) $wo['odometer_km']).' KMs' : '--'; ?></div></div>
@@ -456,6 +468,17 @@ $ro = html_escape($wo['ro_number']);
 <?= $dlg_open('dlgAddr', 'Customer address', $base.'/customer-address'); ?>
     <div class="ok-fld"><label>Address</label><textarea name="address" rows="3" maxlength="255" placeholder="Flat / house, society, street, area"><?= html_escape((string) ($wo['customer_address'] ?? '')); ?></textarea></div>
     <p class="small ymo-muted mb-0">Saved on the customer: shown on the work order, estimate and invoice.</p>
+<?= $dlg_close('Save'); ?>
+
+<?= $dlg_open('dlgCust', 'Customer &amp; car', $base.'/customer-car'); ?>
+    <div class="ok-grid2">
+        <div class="ok-fld"><label>Customer name</label><input name="name" maxlength="120" required value="<?= html_escape((string) $wo['customer_name']); ?>"></div>
+        <div class="ok-fld"><label>Mobile</label><input name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required value="<?= html_escape($mobile); ?>"></div>
+        <div class="ok-fld"><label>Registration number</label><input name="vehicle_number" maxlength="20" required style="text-transform:uppercase" value="<?= html_escape((string) $wo['vehicle_number']); ?>"></div>
+        <div class="ok-fld"><label>Make</label><select name="make_id"><?php foreach ((array) ($makes ?? array()) as $mk): ?><option value="<?= (int) $mk['id']; ?>" <?= strcasecmp((string) $mk['name'], (string) $wo['vehicle_make']) === 0 ? 'selected' : ''; ?>><?= html_escape($mk['name']); ?></option><?php endforeach; ?></select></div>
+    </div>
+    <div class="ok-fld"><label>Model</label><input name="variant" maxlength="120" required value="<?= html_escape((string) $wo['vehicle_variant']); ?>"></div>
+    <p class="small ymo-muted mb-0">Saved on the customer and car, so their other work orders, estimates and invoices show it too. Fuel type and transmission are under Workshop &rarr; edit.</p>
 <?= $dlg_close('Save'); ?>
 <?php endif; ?>
 

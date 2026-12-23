@@ -257,6 +257,84 @@ class Crm_work_order_model extends CI_Model
         return $this->db->affected_rows() >= 0;
     }
 
+    /**
+     * Fix the customer and car on a work order or estimate: name, mobile, registration, make, model.
+     * Saved on the customer / car records, so every work order, estimate and invoice of theirs shows it.
+     *
+     * @param array $in name, mobile, vehicle_number, make_id, variant (any may be missing)
+     * @return array array('error' => string|null, 'changes' => list of labels)
+     */
+    public function update_customer_car($user_id, $vehicle_id, array $in)
+    {
+        $user = $this->db->get_where('users', array('id' => (int) $user_id))->row_array();
+        $car  = $vehicle_id ? $this->db->get_where('vehicles', array('id' => (int) $vehicle_id))->row_array() : NULL;
+        if (!$user) {
+            return array('error' => 'Customer not found.', 'changes' => array());
+        }
+        $u = array();
+        $v = array();
+        $changes = array();
+        if (isset($in['name'])) {
+            $name = mb_substr(trim(preg_replace('/\s+/', ' ', (string) $in['name'])), 0, 120);
+            if ($name === '') {
+                return array('error' => 'Customer name cannot be empty.', 'changes' => array());
+            }
+            if ($name !== (string) $user['name']) { $u['name'] = $name; $changes[] = 'Customer name'; }
+        }
+        if (isset($in['mobile'])) {
+            $m = substr(preg_replace('/\D/', '', (string) $in['mobile']), -10);
+            if (!preg_match('/^[6-9]\d{9}$/', $m)) {
+                return array('error' => 'Enter a valid 10-digit mobile number.', 'changes' => array());
+            }
+            if ($m !== (string) $user['mobile']) {
+                $other = $this->db->select('id, name')->where('mobile', $m)->where('id !=', (int) $user['id'])->get('users')->row_array();
+                if ($other) {
+                    return array('error' => 'Mobile '.$m.' already belongs to another customer ('.$other['name'].'). Create the work order under that customer instead.', 'changes' => array());
+                }
+                $u['mobile'] = $m;
+                $changes[] = 'Mobile';
+            }
+        }
+        if ($car) {
+            if (isset($in['vehicle_number'])) {
+                $num = strtoupper(preg_replace('/\s+/', '', (string) $in['vehicle_number']));
+                if ($num === '') {
+                    return array('error' => 'Registration number cannot be empty.', 'changes' => array());
+                }
+                if ($num !== (string) $car['vehicle_number']) { $v['vehicle_number'] = mb_substr($num, 0, 20); $changes[] = 'Registration number'; }
+            }
+            if (isset($in['make_id']) && (int) $in['make_id'] > 0 && (int) $in['make_id'] !== (int) $car['make_id']) {
+                if ($this->db->where('id', (int) $in['make_id'])->count_all_results('vehicle_makes')) {
+                    $v['make_id'] = (int) $in['make_id'];
+                    $changes[] = 'Make';
+                }
+            }
+            if (isset($in['variant'])) {
+                $var = mb_substr(trim((string) $in['variant']), 0, 120);
+                if ($var === '') {
+                    return array('error' => 'Car model cannot be empty.', 'changes' => array());
+                }
+                if ($var !== (string) $car['variant']) { $v['variant'] = $var; $changes[] = 'Model'; }
+            }
+        }
+        if ($u) {
+            $u['updated_at'] = date('Y-m-d H:i:s');
+            $this->db->where('id', (int) $user['id'])->update('users', $u);
+            // Keep the CRM contact card in step with the customer record.
+            if ($this->db->table_exists('crm_contacts')) {
+                $c = array();
+                if (isset($u['name'])) { $c['name'] = $u['name']; }
+                if (isset($u['mobile'])) { $c['mobile'] = $u['mobile']; }
+                $this->db->where('user_id', (int) $user['id'])->update('crm_contacts', $c);
+            }
+        }
+        if ($v) {
+            $v['updated_at'] = date('Y-m-d H:i:s');
+            $this->db->where('id', (int) $car['id'])->update('vehicles', $v);
+        }
+        return array('error' => NULL, 'changes' => $changes);
+    }
+
     protected function _base_select()
     {
         $this->db->select('w.*, u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email,'.self::addr_col($this->db).'

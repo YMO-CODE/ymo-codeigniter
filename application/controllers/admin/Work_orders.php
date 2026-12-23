@@ -226,6 +226,7 @@ class Work_orders extends Admin_Controller
             'pay_accounts'=> $this->_billing('accounts'),
             'billing'     => $this->_billing('settings'),
             'workshops'   => ymo_review_workshops(),
+            'makes'       => $this->_makes(),
             'tag_list'    => $this->crm_work_order_model->tag_suggestions(),
             'received'    => $this->crm_work_order_model->received($id),
             'can_edit'    => crm_can('bookings.edit'),
@@ -774,6 +775,29 @@ class Work_orders extends Admin_Controller
         redirect(admin_url('job-cards/'.(int) $id));
     }
 
+    /** POST name, mobile, vehicle_number, make_id, variant: fix the customer and car, even after saving. */
+    public function customer_car($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $wo = $this->_wo_or_404($id);
+        $in = array();
+        foreach (array('name', 'mobile', 'vehicle_number', 'make_id', 'variant') as $k) {
+            if ($this->input->post($k) !== NULL) { $in[$k] = $this->input->post($k); }
+        }
+        $res = $this->crm_work_order_model->update_customer_car((int) $wo['user_id'], (int) $wo['vehicle_id'], $in);
+        if ($res['error']) {
+            $this->flash('error', $res['error']);
+        } elseif ($res['changes']) {
+            $this->crm_work_order_model->log($wo['id'], (int) $this->admin['id'], 'details', 'Updated: '.implode(', ', $res['changes']));
+            $this->audit->log('admin', $this->admin['id'], 'work_order.customer_car', 'work_order', (int) $wo['id'], array('changes' => $res['changes']));
+            $this->flash('success', 'Saved.');
+        } else {
+            $this->flash('success', 'Nothing changed.');
+        }
+        redirect(admin_url('job-cards/'.(int) $id));
+    }
+
     /** Printable job card (A4) for the workshop file / customer acknowledgement. */
     public function print_card($id)
     {
@@ -915,5 +939,12 @@ class Work_orders extends Admin_Controller
         $v = trim((string) $this->input->post($k));
         $ts = $v === '' ? FALSE : strtotime($v);
         return $ts ? date('Y-m-d H:i:00', $ts) : NULL;
+    }
+
+    /** Car makes for the "Customer & car" dialog. */
+    protected function _makes()
+    {
+        $this->load->model('vehicle_model');
+        return $this->vehicle_model->makes();
     }
 }

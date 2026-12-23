@@ -21,10 +21,13 @@ $status_icons = array(
                     <h2 class="h4 mb-1"><span class="mi mi-leading">receipt_long</span><?= html_escape($booking['reference']); ?></h2>
                     <p class="ymo-muted small mb-0">Created <?= html_escape(date('d M Y, h:i A', strtotime($booking['created_at']))); ?></p>
                 </div>
+                <div class="d-flex align-items-center gap-2">
+                <?php if (!empty($can_edit)): ?><button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#bkEdit"><span class="mi mi-sm mi-leading">edit</span>Edit details</button><?php endif; ?>
                 <span class="badge-status s-<?= html_escape($booking['status']); ?>">
                     <span class="mi"><?= isset($status_icons[$booking['status']]) ? $status_icons[$booking['status']] : 'help'; ?></span>
                     <?= html_escape(str_replace('_',' ',$booking['status'])); ?>
                 </span>
+                </div>
             </div>
 
             <div class="row g-3">
@@ -386,3 +389,25 @@ $status_icons = array(
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (!empty($can_edit)): ?>
+<div class="modal fade" id="bkEdit" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+    <?= form_open(admin_url('bookings/'.$booking['id'].'/details')); ?>
+    <div class="modal-header"><h5 class="modal-title">Edit booking <?= html_escape($booking['reference']); ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body">
+        <div class="row g-2">
+            <div class="col-sm-6"><label class="form-label small">Customer name</label><input class="form-control" name="name" maxlength="120" required value="<?= html_escape((string) $booking['user_name']); ?>"></div>
+            <div class="col-sm-6"><label class="form-label small">Mobile</label><input class="form-control" name="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required value="<?= html_escape(substr(preg_replace('/\D/', '', (string) $booking['user_mobile']), -10)); ?>"></div>
+            <div class="col-sm-6"><label class="form-label small">Registration number</label><input class="form-control text-uppercase" name="vehicle_number" maxlength="20" required value="<?= html_escape((string) $booking['vehicle_number']); ?>"></div>
+            <div class="col-sm-6"><label class="form-label small">Make</label><select class="form-select" name="make_id"><?php foreach ((array) ($makes ?? array()) as $mk): ?><option value="<?= (int) $mk['id']; ?>" <?= strcasecmp((string) $mk['name'], (string) $booking['vehicle_make']) === 0 ? 'selected' : ''; ?>><?= html_escape($mk['name']); ?></option><?php endforeach; ?></select></div>
+            <div class="col-12"><label class="form-label small">Model</label><input class="form-control" name="variant" maxlength="120" required value="<?= html_escape((string) $booking['vehicle_variant']); ?>"></div>
+            <div class="col-sm-7"><label class="form-label small">Package</label><select class="form-select" name="package_id"><?php $pk_found = FALSE; foreach ((array) ($packages ?? array()) as $pk): $sel = (int) $pk['id'] === (int) $booking['package_id']; $pk_found = $pk_found || $sel; ?><option value="<?= (int) $pk['id']; ?>" <?= $sel ? 'selected' : ''; ?>><?= html_escape($pk['name']); ?> · &#8377;<?= number_format((float) $pk['price']); ?></option><?php endforeach; ?><?php if (!$pk_found): ?><option value="<?= (int) $booking['package_id']; ?>" selected><?= html_escape((string) $booking['package_name']); ?> (current)</option><?php endif; ?></select></div>
+            <div class="col-sm-5"><label class="form-label small">Preferred date</label><input class="form-control" type="date" name="preferred_date" value="<?= html_escape((string) $booking['preferred_date']); ?>"></div>
+            <div class="col-12"><label class="form-label small">Customer remarks</label><textarea class="form-control" name="remarks" rows="3"><?= html_escape((string) $booking['remarks']); ?></textarea></div>
+        </div>
+        <p class="small ymo-muted mt-2 mb-0">Customer and car changes are saved on their records, so work orders and invoices show them too. Status is changed below.</p>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+    <?= form_close(); ?>
+</div></div></div>
+<?php endif; ?>

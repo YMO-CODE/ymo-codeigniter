@@ -158,6 +158,28 @@ class Estimates extends Admin_Controller
         redirect(admin_url('estimates/'.$id));
     }
 
+    /** POST name, mobile, vehicle_number, make_id, variant: fix the customer and car on this estimate. */
+    public function customer_car($id)
+    {
+        $this->require_perm('bookings.edit');
+        $this->_post_only();
+        $est = $this->_est_or_404($id);
+        $in = array();
+        foreach (array('name', 'mobile', 'vehicle_number', 'make_id', 'variant') as $k) {
+            if ($this->input->post($k) !== NULL) { $in[$k] = $this->input->post($k); }
+        }
+        $res = $this->crm_work_order_model->update_customer_car((int) $est['user_id'], (int) $est['vehicle_id'], $in);
+        if ($res['error']) {
+            $this->flash('error', $res['error']);
+        } elseif ($res['changes']) {
+            $this->audit->log('admin', $this->admin['id'], 'estimate.customer_car', 'estimate', (int) $est['id'], array('changes' => $res['changes']));
+            $this->flash('success', 'Saved.');
+        } else {
+            $this->flash('success', 'Nothing changed.');
+        }
+        redirect(admin_url('estimates/'.(int) $id));
+    }
+
     public function view($id)
     {
         $this->require_perm('bookings.view');
@@ -169,6 +191,8 @@ class Estimates extends Admin_Controller
             'lines'    => $this->crm_estimate_model->lines($id),
             'admins'   => $this->admin_model->list_active(),
             'link'     => self::link($est),
+            'workshops'=> ymo_review_workshops(),
+            'makes'    => $this->_makes(),
             'can_edit' => crm_can('bookings.edit'),
         ));
     }
@@ -198,6 +222,13 @@ class Estimates extends Admin_Controller
         }
         if ($this->input->post('remark') !== NULL) {
             $d['remark'] = trim((string) $this->input->post('remark')) ?: NULL;
+        }
+        if ($this->input->post('workshop') !== NULL) {
+            $workshops = ymo_review_workshops();
+            $ws = (string) $this->input->post('workshop');
+            if (isset($workshops[$ws])) {
+                $d['workshop'] = $ws;
+            }
         }
         if ($d) {
             $this->crm_estimate_model->update($id, $d);
@@ -465,5 +496,12 @@ class Estimates extends Admin_Controller
     {
         $d['csrf'] = $this->security->get_csrf_hash();
         $this->output->set_content_type('application/json')->set_output(json_encode($d));
+    }
+
+    /** Car makes for the "Customer & car" dialog. */
+    protected function _makes()
+    {
+        $this->load->model('vehicle_model');
+        return $this->vehicle_model->makes();
     }
 }
