@@ -153,7 +153,7 @@ class Cron extends CI_Controller
                 $n = $this->crm_campaign_model->process_send_batch($c['id'], $this->mailer, $this->sms_gateway);
                 $out['campaigns'] += $n;
                 $remaining = $this->crm_campaign_model->pending_recipients($c['id'], 1);
-            } while ($n > 0 && !empty($remaining));
+            } while ($n > 0 && !empty($remaining) && !$this->crm_campaign_model->rate_limited);
         }
 
         if ($this->db->table_exists('crm_leads') && $this->db->field_exists('next_follow_up_at', 'crm_leads')) {

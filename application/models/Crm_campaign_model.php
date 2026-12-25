@@ -130,7 +130,7 @@ class Crm_campaign_model extends CI_Model
         }
         if ($r['status'] === 'failed' || ($r['delivery_status'] ?? '') === 'failed') {
             $code = self::wa_error_code($r['error_message'] ?? '');
-            if (in_array($code, array('131049', '130472', '131000'), TRUE)) {
+            if (in_array($code, array('131049', '130472', '131000', '130429'), TRUE)) {
                 return 'retry';
             }
             if ($code === '131026') {
@@ -153,6 +153,7 @@ class Crm_campaign_model extends CI_Model
             '131049' => 'Meta limit on marketing messages to this person',
             '130472' => 'Meta test group, marketing held back',
             '131000' => 'Meta glitch',
+            '130429' => 'Sent too fast (WhatsApp speed limit) - safe to resend',
             '131026' => 'Not on WhatsApp',
             '131009' => 'Invalid mobile number',
             '131042' => 'WhatsApp balance was empty',
@@ -557,9 +558,20 @@ class Crm_campaign_model extends CI_Model
             }
         }
 
+        // One sender per campaign at a time ("Send now" and cron could otherwise overlap
+        // and push the same number past WhatsApp's speed limit).
+        $lock = 'ymo_campaign_'.(int) $campaign_id;
+        $got = $this->db->query('SELECT GET_LOCK(?, 0) AS l', array($lock))->row_array();
+        if (empty($got['l'])) {
+            return 0;
+        }
+
         $this->update($campaign_id, array('status' => 'sending'));
         $pending = $this->pending_recipients($campaign_id, $batch);
         $sent = 0;
+        // Pause between WhatsApp sends: about 5 a second, well under Meta's throughput limit.
+        $gap_us = max(0, (int) ($ci->config->item('crm_wa_send_gap_ms') ?: 200)) * 1000;
+        $this->rate_limited = FALSE;
 
         foreach ($pending as $r) {
             $ok = FALSE;
@@ -602,6 +614,15 @@ class Crm_campaign_model extends CI_Model
                 }
                 $ok = $res['ok'];
                 $err = $ok ? '' : ($ci->crm_messaging->last_error() ?: 'WhatsApp send failed');
+                if (!$ok && self::wa_error_code($err) === '130429') {
+                    // Speed limit: leave this person (and the rest) pending and stop; the next run carries on.
+                    $this->rate_limited = TRUE;
+                    log_message('error', '[crm_campaign] #'.$campaign_id.' WhatsApp rate limit (130429), pausing until the next run.');
+                    break;
+                }
+                if ($gap_us) {
+                    usleep($gap_us);
+                }
                 $ci->crm_wa_message_model->log(array(
                     'wa_message_id' => $res['message_id'],
                     'phone'         => $r['mobile'],
@@ -628,8 +649,12 @@ class Crm_campaign_model extends CI_Model
         $this->update($campaign_id, array(
             'status' => empty($remaining) ? 'completed' : 'sending',
         ));
+        $this->db->query('SELECT RELEASE_LOCK(?)', array($lock));
         return $sent;
     }
+
+    /** TRUE when the last process_send_batch() stopped on WhatsApp's speed limit (130429). */
+    public $rate_limited = FALSE;
 
     /**
      * Send this campaign's message to one person (the admin testing it). The
