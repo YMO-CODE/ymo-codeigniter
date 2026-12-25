@@ -167,7 +167,7 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
         <?php if ($lead_car_type || $lead_address || $lead['company'] || !empty($lead['message'])): ?>
         <div class="ymo-card mb-3">
             <h6 class="mb-2"><span class="mi mi-sm mi-leading">description</span>Enquiry</h6>
-            <?php if ($lead_car_type): ?><p class="small mb-1"><span class="ymo-muted">Car:</span> <?= html_escape($lead_car_type); ?></p><?php endif; ?>
+            <?php if ($lead_car_type): ?><p class="small mb-1"><span class="ymo-muted">Car:</span> <?= html_escape($lead_car_type); ?><?php $this->load->model('crm_ad_click_model'); if (Crm_ad_click_model::is_luxury_make($lead['car_make'] ?? '')): ?> <span class="badge text-bg-dark">Luxury</span><?php endif; ?></p><?php endif; ?>
             <?php if ($lead_address): ?><p class="small mb-1"><span class="ymo-muted">Location:</span> <?= html_escape($lead_address); ?></p><?php endif; ?>
             <?php if ($lead['company']): ?><p class="small mb-1"><span class="ymo-muted">Workshop:</span> <?= html_escape($lead['company']); ?></p><?php endif; ?>
             <?php if (!empty($lead['message'])): ?><p class="small mb-0" style="white-space:pre-wrap"><?= html_escape($lead['message']); ?></p><?php endif; ?>

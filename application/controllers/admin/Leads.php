@@ -43,6 +43,7 @@ class Leads extends Crm_Controller
             'status'      => $this->input->get('status'),
             'assigned_to' => $this->input->get('assigned_to'),
             'priority'    => $this->input->get('priority'),
+            'luxury'      => $this->input->get('luxury') ? 1 : 0,
             'mine'        => $this->input->get('mine'),
             'admin_id'    => $this->admin['id'],
             // Newest leads first; ?sort=call_first orders by who needs a call soonest.

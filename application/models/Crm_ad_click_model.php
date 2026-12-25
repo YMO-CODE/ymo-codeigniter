@@ -26,6 +26,25 @@ class Crm_ad_click_model extends CI_Model
 
     const CONV_QUALIFIED = 'CRM - Qualified lead';
     const CONV_BOOKED = 'CRM - Booking completed';
+    /** Booking for a luxury car (sent instead of CONV_BOOKED, with the job value). */
+    const CONV_LUXURY = 'CRM - Luxury booking';
+    /** Makes counted as luxury (lower case, matched at the start of the make name). */
+    const LUXURY_MAKES = array('mercedes', 'bmw', 'audi', 'jaguar', 'land rover', 'range rover', 'volvo', 'porsche', 'lexus', 'mini', 'maserati', 'bentley', 'rolls');
+
+    /** TRUE for a luxury make such as "Mercedes", "BMW", "Land Rover". */
+    public static function is_luxury_make($make)
+    {
+        $m = strtolower(trim((string) $make));
+        if ($m === '') {
+            return FALSE;
+        }
+        foreach (self::LUXURY_MAKES as $lux) {
+            if (strpos($m, $lux) === 0) {
+                return TRUE;
+            }
+        }
+        return FALSE;
+    }
 
     /**
      * Invisible characters used as binary digits 0/1: zero-width non-joiner and
@@ -249,11 +268,18 @@ class Crm_ad_click_model extends CI_Model
         }
         $since = date('Y-m-d H:i:s', time() - (int) $days * 86400);
         $has_inv = $this->db->table_exists('booking_invoices');
+        // Work-order invoice for the booking (CRM billing), when one exists.
+        $wo_inv = $this->db->table_exists('crm_invoices') && $this->db->table_exists('crm_work_orders')
+            ? ", (SELECT MAX(ci.grand_total) FROM crm_invoices ci JOIN crm_work_orders cw ON cw.id = ci.work_order_id WHERE cw.booking_id = l.booking_id AND ci.status <> 'cancelled') AS wo_invoice_total"
+            : ', NULL AS wo_invoice_total';
         $rows = $this->db->query(
             'SELECT l.id, l.ad_click_id, l.qualified_at, l.booked_at, l.booking_id, l.stage, l.lost_reason,
-                    b.package_snapshot'.($has_inv ? ', (SELECT MAX(i.grand_total) FROM booking_invoices i WHERE i.booking_id = l.booking_id) AS invoice_total' : ', NULL AS invoice_total').'
+                    '.($this->db->field_exists('car_make', self::LEADS) ? 'l.car_make' : 'NULL AS car_make').', vm.name AS booking_make,
+                    b.package_snapshot'.$wo_inv.($has_inv ? ', (SELECT MAX(i.grand_total) FROM booking_invoices i WHERE i.booking_id = l.booking_id) AS invoice_total' : ', NULL AS invoice_total').'
                FROM `'.self::LEADS.'` l
           LEFT JOIN bookings b ON b.id = l.booking_id
+          LEFT JOIN vehicles bv ON bv.id = b.vehicle_id
+          LEFT JOIN vehicle_makes vm ON vm.id = bv.make_id
               WHERE l.deleted_at IS NULL
                 AND l.ad_click_type = \'gclid\'
                 AND l.ad_click_id IS NOT NULL
@@ -274,12 +300,13 @@ class Crm_ad_click_model extends CI_Model
                 $out[] = array('gclid' => $r['ad_click_id'], 'name' => self::CONV_QUALIFIED, 'time' => $r['qualified_at'], 'value' => 1.0);
             }
             if (!empty($r['booked_at']) && $r['booked_at'] >= $since) {
-                $value = (float) $r['invoice_total'];
+                $value = max((float) $r['invoice_total'], (float) $r['wo_invoice_total']);
                 if ($value <= 0 && !empty($r['package_snapshot'])) {
                     $snap = json_decode($r['package_snapshot'], TRUE);
                     $value = isset($snap['price']) ? (float) $snap['price'] : 0.0;
                 }
-                $out[] = array('gclid' => $r['ad_click_id'], 'name' => self::CONV_BOOKED, 'time' => $r['booked_at'], 'value' => $value > 0 ? $value : 1.0);
+                $lux = self::is_luxury_make($r['booking_make'] ?: $r['car_make']);
+                $out[] = array('gclid' => $r['ad_click_id'], 'name' => $lux ? self::CONV_LUXURY : self::CONV_BOOKED, 'time' => $r['booked_at'], 'value' => $value > 0 ? $value : 1.0);
             }
         }
         return $out;

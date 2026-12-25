@@ -1032,6 +1032,15 @@ class Crm_lead_model extends CI_Model
                 $this->db->where('l.assigned_to', (int) $filters['assigned_to']);
             }
         }
+        if (!empty($filters['luxury']) && $this->db->field_exists('car_make', self::TABLE)) {
+            // Luxury makes (same list as the Google Ads luxury conversion).
+            $this->load->model('crm_ad_click_model');
+            $this->db->group_start();
+            foreach (Crm_ad_click_model::LUXURY_MAKES as $mk) {
+                $this->db->or_like('l.car_make', $mk, 'after');
+            }
+            $this->db->group_end();
+        }
         if (isset($filters['priority']) && $filters['priority'] !== '') {
             $this->db->where('l.priority', (int) $filters['priority']);
         }

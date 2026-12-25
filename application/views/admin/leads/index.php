@@ -1,4 +1,5 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
+$this->load->model('crm_ad_click_model');
 $tab = (string) ($filters['stage_tab'] ?? 'open');
 $who = (string) ($filters['who'] ?? 'me');
 $qs_base = $_GET;
@@ -31,7 +32,7 @@ $can_edit_details = crm_can('leads.edit');
         <a href="<?= $url_with(array('who' => 'all')); ?>" class="btn <?= $who === 'all' ? 'btn-primary' : 'btn-outline-secondary'; ?>">Everyone</a>
     </div>
     <form method="get" action="<?= admin_url('leads'); ?>" class="flex-grow-1" style="min-width:12rem;max-width:22rem">
-        <?php foreach (array('stage', 'who', 'source', 'assigned_to', 'due', 'sort') as $keep): if (!empty($_GET[$keep])): ?>
+        <?php foreach (array('stage', 'who', 'source', 'assigned_to', 'due', 'sort', 'luxury') as $keep): if (!empty($_GET[$keep])): ?>
             <input type="hidden" name="<?= $keep; ?>" value="<?= html_escape($_GET[$keep]); ?>">
         <?php endif; endforeach; ?>
         <input class="form-control form-control-sm" type="search" name="q" placeholder="Search name, mobile, car, area…" value="<?= html_escape((string) $filters['q']); ?>">
@@ -41,10 +42,11 @@ $can_edit_details = crm_can('leads.edit');
         <a href="<?= $url_with(array('sort' => NULL)); ?>" class="btn <?= $sort !== 'call_first' ? 'btn-primary' : 'btn-outline-secondary'; ?>" title="Latest enquiry at the top">Newest</a>
         <a href="<?= $url_with(array('sort' => 'call_first')); ?>" class="btn <?= $sort === 'call_first' ? 'btn-primary' : 'btn-outline-secondary'; ?>" title="Overdue calls first, then new leads, then calls due today">Call first</a>
     </div>
+    <a href="<?= $url_with(array('luxury' => empty($filters['luxury']) ? 1 : NULL)); ?>" class="btn btn-sm <?= !empty($filters['luxury']) ? 'btn-dark' : 'btn-outline-secondary'; ?>" title="Mercedes, BMW, Audi, JLR, Volvo, Porsche and other luxury makes">Luxury</a>
     <details class="ymo-filter-menu">
         <summary class="btn btn-sm <?= $active_filters ? 'btn-primary' : 'btn-outline-secondary'; ?>"><span class="mi mi-sm mi-leading">filter_list</span>Filter<?= $active_filters ? ' ('.$active_filters.')' : ''; ?></summary>
         <form method="get" action="<?= admin_url('leads'); ?>" class="ymo-card ymo-filter-pop">
-            <?php foreach (array('stage', 'who', 'q', 'sort') as $keep): if (!empty($_GET[$keep])): ?>
+            <?php foreach (array('stage', 'who', 'q', 'sort', 'luxury') as $keep): if (!empty($_GET[$keep])): ?>
                 <input type="hidden" name="<?= $keep; ?>" value="<?= html_escape($_GET[$keep]); ?>">
             <?php endif; endforeach; ?>
             <label class="small ymo-muted mb-1">Source</label>
@@ -143,7 +145,7 @@ $can_edit_details = crm_can('leads.edit');
                     <span class="ymo-det-t"><?= $loc !== '' ? html_escape($loc) : '<span class="ymo-muted">'.($can_edit_details ? '+ add' : '-').'</span>'; ?></span>
                 </td>
                 <td class="small ymo-det ymo-det-car" data-id="<?= (int) $l['id']; ?>" data-make="<?= html_escape($mk); ?>" data-model="<?= html_escape($md); ?>" style="min-width:8rem">
-                    <span class="ymo-det-t"><?php if ($mk !== '' || $md !== ''): ?><?= $mk !== '' ? '<span class="fw-semibold">'.html_escape($mk).'</span>' : ''; ?><?= $md !== '' ? ($mk !== '' ? '<br>' : '').html_escape($md) : ''; ?><?php else: ?><span class="ymo-muted"><?= $can_edit_details ? '+ add' : '-'; ?></span><?php endif; ?></span>
+                    <span class="ymo-det-t"><?php if ($mk !== '' || $md !== ''): ?><?= $mk !== '' ? '<span class="fw-semibold">'.html_escape($mk).'</span>'.(Crm_ad_click_model::is_luxury_make($mk) ? ' <span class="badge text-bg-dark">Luxury</span>' : '') : ''; ?><?= $md !== '' ? ($mk !== '' ? '<br>' : '').html_escape($md) : ''; ?><?php else: ?><span class="ymo-muted"><?= $can_edit_details ? '+ add' : '-'; ?></span><?php endif; ?></span>
                 </td>
                 <td><span class="badge <?= crm_lead_stage_badge($l['stage']); ?>"><?= html_escape(crm_lead_stage_label($l['stage'])); ?></span></td>
                 <td class="small"><?= html_escape($l['source_label']); ?></td>

@@ -21,6 +21,9 @@ $config['ymo_google_ads_conversions'] = array(
     'booking'    => 'AW-767713505/KL3fCLngyrodEOHBie4C', // Website - Online booking completed
     'phone'      => 'AW-767713505/qHiICJqay7odEOHBie4C', // Website - Phone number tap
     'whatsapp'   => 'AW-767713505/grINCJ2ay7odEOHBie4C', // Website - WhatsApp tap
+    // Sent instead of the four above on luxury pages (and the rest of that visit). Not an account goal:
+    // only the luxury campaign optimises for it.
+    'luxury_lead' => 'AW-767713505/DqAOCJ7LqNQdEOHBie4C', // Website - Luxury lead (Request quote)
 );
 $config['ymo_brand_short']    = 'YMO';
 $__ymo_biz = is_file(__DIR__.'/marketing_business.php') ? require __DIR__.'/marketing_business.php' : array();

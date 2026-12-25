@@ -78,7 +78,8 @@ class Ads extends CI_Controller
             'Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency',
         );
         // qualified.csv / booked.csv: one Google Ads connection per conversion action.
-        $only = array('qualified' => Crm_ad_click_model::CONV_QUALIFIED, 'booked' => Crm_ad_click_model::CONV_BOOKED);
+        $only = array('qualified' => Crm_ad_click_model::CONV_QUALIFIED, 'booked' => Crm_ad_click_model::CONV_BOOKED,
+                      'luxury' => Crm_ad_click_model::CONV_LUXURY);
         $type = (string) $type;
         foreach ($this->crm_ad_click_model->feed_rows(60) as $r) {
             if (isset($only[$type]) && $r['name'] !== $only[$type]) {

@@ -17,7 +17,19 @@ if ($gtag_id === '') {
 <?php $conv = (array) $ci->config->item('ymo_google_ads_conversions'); ?>
   // Conversions: ymoConversion('quick_book' | 'booking' | 'phone' | 'whatsapp', {transaction_id: ...})
   window.ymoConversions = <?= json_encode($conv, JSON_UNESCAPED_SLASHES); ?>;
+  // Luxury pages (and the rest of a visit that started on one): leads count as
+  // "Website - Luxury lead" instead, so the luxury campaign optimises for them.
+  window.ymoLuxury = (function () {
+    var lux = /^\/(premium-luxury-car-service-pune|(bmw|mercedes|audi)-car-service-in-pune)\/?$/.test(location.pathname);
+    try {
+      if (lux) { sessionStorage.setItem('ymo_lux', '1'); }
+      return lux || sessionStorage.getItem('ymo_lux') === '1';
+    } catch (err) { return lux; }
+  })();
   window.ymoConversion = function (key, extra) {
+    if (window.ymoLuxury && window.ymoConversions.luxury_lead && ['quick_book', 'booking', 'phone', 'whatsapp'].indexOf(key) !== -1) {
+      key = 'luxury_lead';
+    }
     var to = window.ymoConversions[key];
     if (!to) { return; }
     var p = {'send_to': to};
