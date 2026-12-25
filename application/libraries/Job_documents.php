@@ -15,6 +15,8 @@ class Job_documents
 {
     protected $CI;
     protected $last_error = '';
+    /** Raw WhatsApp error of the last failed send (for the delivery tracker). */
+    protected $last_raw_error = '';
 
     public function __construct()
     {
@@ -59,8 +61,9 @@ class Job_documents
     // ---- WhatsApp --------------------------------------------------------------
 
     /** @return array [ok, message] */
-    public function send_estimate(array $est, $admin_id)
+    public function send_estimate(array $est, $admin_id, array $opts = array())
     {
+        $retry_row = (int) ($opts['retry_row'] ?? 0);
         if (!$this->CI->crm_estimate_model->lines($est['id'])) {
             return array(FALSE, 'Add services or spare parts first.');
         }
@@ -77,8 +80,9 @@ class Job_documents
         $msg = 'Total '.Work_order_customer::rupees($est['grand_total']).'. See the items and approve online: '.self::estimate_link($est);
         list($ok, $mid, $via) = $this->_send_doc($phone, 'estimate_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $est['es_number'].'.pdf',
             'Estimate '.$ref.'. '.$msg, (int) $admin_id, 'admin.estimate_send');
+        $row = $this->_track('estimate', $est['id'], 'estimate', $admin_id, $ok ? $mid : NULL, $retry_row);
         if (!$ok) {
-            return array(FALSE, 'WhatsApp did not accept it: '.$this->last_error);
+            return array(FALSE, $this->_fail_note('WhatsApp did not accept it: '.$this->last_error, $row));
         }
         $upd = array('wa_message_id' => $mid, 'sent_at' => date('Y-m-d H:i:s'));
         if ($est['status'] === 'draft') {
@@ -89,14 +93,16 @@ class Job_documents
             $this->CI->crm_work_order_model->log($est['work_order_id'], (int) $admin_id, 'wa', 'Estimate '.$est['es_number'].' sent on WhatsApp ('.Work_order_customer::rupees($est['grand_total']).')');
         }
         // Office copy (its Approve / Call me buttons do nothing: replies are matched to the customer's message).
-        $copy = $this->send_office_copy('estimate_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $est['es_number'].'.pdf',
+        // Not again on an automatic resend: the office already has it.
+        $copy = $retry_row ? NULL : $this->send_office_copy('estimate_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $est['es_number'].'.pdf',
             'Estimate '.$ref.' for '.trim($est['customer_name'].' '.$est['customer_mobile']).'. '.$msg, (int) $admin_id, 'admin.estimate_send', $phone);
         return array(TRUE, 'Estimate '.$est['es_number'].' sent from the YMO WhatsApp number'.($via === 'template' ? ' with Approve / Call me buttons.' : ' (as a document; the customer replied in the last 24 hours).').self::copy_note($copy));
     }
 
     /** @return array [ok, message] */
-    public function send_work_order(array $wo, $admin_id)
+    public function send_work_order(array $wo, $admin_id, array $opts = array())
     {
+        $retry_row = (int) ($opts['retry_row'] ?? 0);
         list($phone, $err) = $this->_phone($wo['customer_mobile']);
         if ($err !== '') {
             return array(FALSE, $err);
@@ -107,13 +113,14 @@ class Job_documents
         }
         $ref = $wo['ro_number'].($wo['vehicle_number'] ? ' ('.$wo['vehicle_number'].')' : '');
         $msg = $wo['expected_delivery_at'] ? 'Expected delivery: '.date('d M, h:i A', strtotime($wo['expected_delivery_at'])).'.' : 'We will keep you posted here.';
-        list($ok, , $via) = $this->_send_doc($phone, 'work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
+        list($ok, $mid, $via) = $this->_send_doc($phone, 'work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
             'Work order '.$ref.'. '.$msg, (int) $admin_id, 'admin.work_order_send');
+        $row = $this->_track('work_order', $wo['id'], 'work_order', $admin_id, $ok ? $mid : NULL, $retry_row);
         if (!$ok) {
-            return array(FALSE, 'Not sent: '.$this->last_error);
+            return array(FALSE, $this->_fail_note('Not sent: '.$this->last_error, $row));
         }
         $this->CI->crm_work_order_model->log($wo['id'], (int) $admin_id, 'wa', 'Work order PDF sent on WhatsApp');
-        $copy = $this->send_office_copy('work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
+        $copy = $retry_row ? NULL : $this->send_office_copy('work_order_sent', array('ref' => $ref, 'msg' => $msg), $pdf, $wo['ro_number'].'.pdf',
             'Work order '.$ref.' for '.trim($wo['customer_name'].' '.$wo['customer_mobile']).'. '.$msg, (int) $admin_id, 'admin.work_order_send', $phone);
         return array(TRUE, 'Work order '.$wo['ro_number'].' sent from the YMO WhatsApp number.'.self::copy_note($copy));
     }
@@ -164,6 +171,7 @@ class Job_documents
      */
     protected function _send_doc($phone, $event, array $vars, $pdf, $file_name, $caption, $admin_id, $context)
     {
+        $this->last_raw_error = '';
         $this->CI->load->library(array('customer_notifier', 'crm_messaging', 'booking_status_service'));
         $tmp = tempnam(sys_get_temp_dir(), 'doc');
         file_put_contents($tmp, $pdf);
@@ -175,6 +183,7 @@ class Job_documents
             return array(TRUE, $n->last_message_id(), 'template');
         }
         $tpl_error = (string) $n->last_error();
+        $this->last_raw_error = $tpl_error;
         $m = $this->CI->crm_messaging;
         $media = $m->upload_whatsapp_media($tmp, 'application/pdf');
         @unlink($tmp);
@@ -188,11 +197,41 @@ class Job_documents
         if (!empty($res['ok'])) {
             return array(TRUE, $res['message_id'] ?? NULL, 'document');
         }
+        if ($this->last_raw_error === '') {
+            $this->last_raw_error = (string) $m->last_error();
+        }
         $this->last_error = $this->CI->booking_status_service->friendly_send_error($tpl_error !== '' ? $tpl_error : (string) $m->last_error());
         if ($tpl_error === '' || stripos($tpl_error, 'not enabled') !== FALSE) {
             $this->last_error = 'the "'.$event.'" WhatsApp template is not approved yet and the customer has not messaged us in the last 24 hours. Create it on the WhatsApp templates page, or download the PDF and share it.';
         }
         return array(FALSE, NULL, '');
+    }
+
+    /** Delivery tracker row for a customer send (see Crm_doc_send_model). */
+    protected function _track($type, $id, $kind, $admin_id, $mid, $retry_row)
+    {
+        $this->CI->load->model('crm_doc_send_model');
+        return $this->CI->crm_doc_send_model->record($type, (int) $id, $kind, (int) $admin_id ?: NULL, $mid,
+            $mid ? '' : ($this->last_raw_error !== '' ? $this->last_raw_error : $this->last_error), $retry_row);
+    }
+
+    /** "WhatsApp is busy, it will be resent automatically" when the tracker queued a resend. */
+    public static function retry_note(array $row = NULL)
+    {
+        if (!$row || $row['status'] !== 'retry' || empty($row['next_retry_at'])) {
+            return '';
+        }
+        return ' WhatsApp is limiting messages from the YMO number right now, so the CRM will resend it by itself at '
+            .date('h:i A', strtotime($row['next_retry_at'])).'.';
+    }
+
+    protected function _fail_note($msg, $row_id)
+    {
+        if (!$row_id) {
+            return $msg;
+        }
+        $row = $this->CI->db->get_where(Crm_doc_send_model::TABLE, array('id' => (int) $row_id))->row_array();
+        return $msg.self::retry_note($row);
     }
 
     protected function _phone($mobile)

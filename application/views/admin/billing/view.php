@@ -8,6 +8,7 @@ $edit = !empty($can_edit) && $inv['status'] !== 'cancelled';
 $inter = $inv['gst_type'] === 'inter';
 ?>
 <a href="<?= admin_url('invoices'); ?>" class="small"><span class="mi mi-sm mi-leading">arrow_back</span>Invoices</a>
+<?php $this->load->view('admin/partials/doc_delivery', array('ds' => $doc_send ?? NULL, 'label' => 'This invoice')); ?>
 <div class="ymo-card mt-2 mb-3">
     <div class="d-flex flex-wrap justify-content-between gap-3">
         <div>

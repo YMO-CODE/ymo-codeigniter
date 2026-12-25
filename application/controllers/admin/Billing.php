@@ -64,7 +64,9 @@ class Billing extends Admin_Controller
         $inv = $this->_inv_or_404($id);
         $wo = $inv['work_order_id'] ? $this->crm_work_order_model->find($inv['work_order_id']) : NULL;
         $s = $this->crm_billing_model->settings();
+        $this->load->model('crm_doc_send_model');
         $this->render('admin/billing/view', array(
+            'doc_send' => $this->crm_doc_send_model->latest('invoice', (int) $id),
             'title'    => 'Invoice '.$inv['invoice_number'],
             'inv'      => $inv,
             'wo'       => $wo,

@@ -71,6 +71,9 @@ $tlico = function ($e) use ($S) {
     </div>
 </div>
 
+<?php $this->load->view('admin/partials/doc_delivery', array('ds' => $doc_send ?? NULL, 'label' => 'This job card')); ?>
+<?php if (!empty($invoice)) { $this->load->view('admin/partials/doc_delivery', array('ds' => $inv_send ?? NULL, 'label' => 'Invoice '.$invoice['invoice_number'])); } ?>
+
 <!-- Status (+ invoice) -->
 <div class="okc p-0 ok-stcard">
     <div class="ok-status p-3">

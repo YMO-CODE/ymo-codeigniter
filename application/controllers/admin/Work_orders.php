@@ -206,7 +206,11 @@ class Work_orders extends Admin_Controller
         }
         $this->load->model('crm_inspection_model');
         $insp = $this->crm_inspection_model->for_work_order($id);
+        $this->load->model('crm_doc_send_model');
+        $inv_row = $this->_billing('for_work_order', $id);
         $this->render('admin/work_orders/view', array(
+            'doc_send'    => $this->crm_doc_send_model->latest('work_order', (int) $id),
+            'inv_send'    => $inv_row ? $this->crm_doc_send_model->latest('invoice', (int) $inv_row['id']) : NULL,
             'title'       => $wo['ro_number'],
             'inspection'  => $insp,
             'insp_counts' => $insp ? Crm_inspection_model::counts($this->crm_inspection_model->items($insp['id'])) : NULL,

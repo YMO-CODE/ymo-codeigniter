@@ -298,11 +298,13 @@ class Webhooks extends CI_Controller
         if (!$statuses) {
             return 0;
         }
-        $this->load->model(array('crm_wa_message_model', 'crm_campaign_model'));
+        $this->load->model(array('crm_wa_message_model', 'crm_campaign_model', 'crm_doc_send_model'));
         $n = 0;
         foreach ($statuses as $st) {
             $n += $this->crm_wa_message_model->apply_status($st['id'], $st['status'], $st['error']);
             $this->crm_campaign_model->apply_wa_status($st['id'], $st['status'], $st['error']);
+            // Invoice / estimate / work order PDFs: delivered, or queue an automatic resend.
+            $this->crm_doc_send_model->on_status((string) $st['id'], (string) $st['status'], (string) $st['error']);
         }
         return $n;
     }

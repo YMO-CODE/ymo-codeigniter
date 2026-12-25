@@ -48,6 +48,8 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
 <div class="text-end mb-2"><a class="ok-rochip" href="<?= admin_url('job-cards/'.(int) $est['work_order_id']); ?>"><span class="mi">assignment</span><?= html_escape($est['ro_number']); ?></a></div>
 <?php endif; ?>
 
+<?php $this->load->view('admin/partials/doc_delivery', array('ds' => $doc_send ?? NULL, 'label' => 'This estimate')); ?>
+
 <div class="okc">
     <div class="ok-status">
         <span class="mi ok-sico" style="color:<?= $sv[2]; ?>"><?= $sv[0]; ?></span>

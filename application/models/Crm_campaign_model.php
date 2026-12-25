@@ -558,6 +558,17 @@ class Crm_campaign_model extends CI_Model
             }
         }
 
+        // Customer documents (invoices, estimates, job cards) go first: while one is waiting
+        // for an automatic resend after a WhatsApp speed limit, campaigns hold back.
+        if ($camp['channel'] === 'whatsapp') {
+            $ci->load->model('crm_doc_send_model');
+            if ($ci->crm_doc_send_model->pending_count() > 0) {
+                $this->rate_limited = TRUE;
+                log_message('info', '[crm_campaign] #'.$campaign_id.' held: customer documents are waiting to be resent.');
+                return 0;
+            }
+        }
+
         // One sender per campaign at a time ("Send now" and cron could otherwise overlap
         // and push the same number past WhatsApp's speed limit).
         $lock = 'ymo_campaign_'.(int) $campaign_id;

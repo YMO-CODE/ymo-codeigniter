@@ -136,8 +136,9 @@ class Job_invoice_service
      * @param string $kind invoice | reminder
      * @return array [ok, message]
      */
-    public function send_whatsapp(array $inv, $kind, $admin_id)
+    public function send_whatsapp(array $inv, $kind, $admin_id, array $opts_in = array())
     {
+        $retry_row = (int) ($opts_in['retry_row'] ?? 0);
         if ($inv['status'] === 'cancelled') {
             return array(FALSE, 'This invoice is cancelled.');
         }
@@ -172,8 +173,15 @@ class Job_invoice_service
             $used = 'invoice_sent';
         }
         @unlink($tmp);
+        // Delivery tracker: Meta can still fail it a second later (webhook); speed limits are resent by cron.
+        $this->CI->load->model('crm_doc_send_model');
+        $row_id = $this->CI->crm_doc_send_model->record('invoice', (int) $inv['id'], $kind, (int) $admin_id ?: NULL,
+            $used !== '' ? $n->last_message_id() : NULL, $used !== '' ? '' : (string) $n->last_error(), $retry_row);
         if ($used === '') {
-            return array(FALSE, 'WhatsApp did not accept it: '.$this->CI->booking_status_service->friendly_send_error($n->last_error()));
+            $this->CI->load->library('job_documents');
+            $row = $this->CI->db->get_where(Crm_doc_send_model::TABLE, array('id' => (int) $row_id))->row_array();
+            return array(FALSE, 'WhatsApp did not accept it: '.$this->CI->booking_status_service->friendly_send_error($n->last_error())
+                .Job_documents::retry_note($row));
         }
         $now = date('Y-m-d H:i:s');
         $upd = $kind === 'reminder'
@@ -186,8 +194,8 @@ class Job_invoice_service
         }
         $msg = ($kind === 'reminder' ? 'Payment reminder' : 'Invoice').' sent on WhatsApp';
         $msg .= '.';
-        if ($kind === 'invoice') {
-            // Same invoice to the office number (payment reminders are not copied).
+        if ($kind === 'invoice' && !$retry_row) {
+            // Same invoice to the office number (payment reminders and automatic resends are not copied).
             $this->CI->load->library('job_documents');
             $copy = $this->CI->job_documents->send_office_copy('invoice_sent', $vars, $bytes, $inv['invoice_number'].'.pdf',
                 'Invoice '.$inv['invoice_number'].' for '.trim($inv['bill_name'].' '.$inv['bill_mobile']).'. Total Rs '.$vars['total'].'.',

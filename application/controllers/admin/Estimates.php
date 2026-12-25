@@ -185,7 +185,9 @@ class Estimates extends Admin_Controller
         $this->require_perm('bookings.view');
         $est = $this->_est_or_404($id);
         $this->load->library('work_order_customer');
+        $this->load->model('crm_doc_send_model');
         $this->render('admin/estimates/view', array(
+            'doc_send' => $this->crm_doc_send_model->latest('estimate', (int) $id),
             'title'    => $est['es_number'],
             'est'      => $est,
             'lines'    => $this->crm_estimate_model->lines($id),

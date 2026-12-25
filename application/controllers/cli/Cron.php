@@ -101,6 +101,50 @@ class Cron extends CI_Controller
     }
 
     /** Daily Google review check on its own: php public/index.php cli/cron reviews */
+    /**
+     * Every 5 minutes: resend invoice / estimate / work order PDFs that WhatsApp refused with a
+     * speed limit (Crm_doc_send_model). Customer copy only; the office copy is not repeated.
+     */
+    public function docs()
+    {
+        $this->load->model(array('crm_doc_send_model', 'crm_work_order_model', 'crm_estimate_model', 'crm_billing_model'));
+        $this->load->library(array('job_documents', 'job_invoice_service'));
+        $done = 0; $ok_n = 0;
+        foreach ($this->crm_doc_send_model->claim_due(10) as $r) {
+            $done++;
+            $opts = array('retry_row' => (int) $r['id']);
+            $admin = (int) $r['admin_id'];
+            $res = NULL;
+            if ($r['doc_type'] === 'invoice') {
+                $doc = $this->crm_billing_model->find((int) $r['doc_id']);
+                if ($doc && $doc['status'] !== 'cancelled') {
+                    $res = $this->job_invoice_service->send_whatsapp($doc, $r['kind'] === 'reminder' ? 'reminder' : 'invoice', $admin, $opts);
+                }
+            } elseif ($r['doc_type'] === 'work_order') {
+                $doc = $this->crm_work_order_model->find((int) $r['doc_id']);
+                if ($doc) {
+                    $res = $this->job_documents->send_work_order($doc, $admin, $opts);
+                }
+            } elseif ($r['doc_type'] === 'estimate') {
+                $doc = $this->crm_estimate_model->find((int) $r['doc_id']);
+                if ($doc) {
+                    $res = $this->job_documents->send_estimate($doc, $admin, $opts);
+                }
+            }
+            if ($res === NULL) {
+                $this->crm_doc_send_model->give_up((int) $r['id'], 'The document was deleted or cancelled, so it was not resent.');
+                continue;
+            }
+            if ($res[0]) {
+                $ok_n++;
+            }
+            $this->_log('cron.docs resend '.$r['doc_type'].' #'.$r['doc_id'].' attempt '.$r['attempts'].': '.($res[0] ? 'accepted' : 'failed - '.$res[1]));
+        }
+        if ($done) {
+            $this->_log('cron.docs resent='.$done.' accepted='.$ok_n);
+        }
+    }
+
     public function reviews()
     {
         $this->_log('cron.reviews '.$this->_run_reviews());
