@@ -381,7 +381,7 @@ function applyPending(job) {
   var p = pending.filter(function (x) { return x.job === job.id; });
   p.forEach(function (x) {
     if (x.type === 'line') { job.items.forEach(function (it) { if (it.id === x.line) { it.done = x.body.done; it.pending = true; if (x.body.done) it.by = t('you'); } }); }
-    if (x.type === 'status') { job.status = x.body.to; job.moves = ({ draft: ['in_progress'], in_progress: ['on_hold', 'ready'], on_hold: ['in_progress'] })[x.body.to] || []; job.pendingStatus = true; }
+    if (x.type === 'status') { job.status = x.body.to; job.moves = ({ draft: ['in_progress'], in_progress: ['ready'], on_hold: ['in_progress', 'ready'] })[x.body.to] || []; job.pendingStatus = true; }
     if (x.type === 'note') { job.notes.unshift({ at: new Date(x.at).toISOString(), text: x.body.text, by: me.name, from: 'tech', pending: true }); }
   });
   job.done = job.items.filter(function (i) { return i.done; }).length;

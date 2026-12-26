@@ -2,10 +2,10 @@
 $S = Crm_work_order_model::STATUSES;
 $badge = array('draft' => 'bg-secondary', 'in_progress' => 'bg-primary', 'on_hold' => 'bg-warning text-dark', 'ready' => 'bg-info text-dark', 'delivered' => 'bg-success', 'returned' => 'bg-dark');
 $est_label = Crm_work_order_model::EST_STATUS;
-$tab_icon = array('open' => 'pending_actions', 'draft' => 'radio_button_unchecked', 'in_progress' => 'hourglass_top', 'on_hold' => 'pause_circle', 'ready' => 'check_circle', 'delivered' => 'task_alt', 'returned' => 'undo', 'all' => 'list');
+$tab_icon = array('open' => 'pending_actions', 'draft' => 'radio_button_unchecked', 'in_progress' => 'hourglass_top', 'on_hold' => 'pause_circle', 'ready' => 'check_circle', 'delivered' => 'task_alt', 'returned' => 'undo', 'closed' => 'delete_sweep', 'all' => 'list');
 $tag_class = function ($t) { return 'am-tag-'.(abs(crc32(mb_strtolower($t))) % 8); };
 $url = function (array $set = array()) use ($tab, $ws, $q) {
-    $qs = array_merge(array('tab' => $tab === 'open' ? NULL : $tab, 'ws' => $ws, 'q' => $q), $set);
+    $qs = array_merge(array('tab' => $tab === 'in_progress' ? NULL : $tab, 'ws' => $ws, 'q' => $q), $set);
     $qs = array_filter($qs, function ($v) { return $v !== NULL && $v !== ''; });
     return admin_url('job-cards'.($qs ? '?'.http_build_query($qs) : ''));
 };
@@ -20,7 +20,7 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
     </select>
     <?php endif; ?>
     <form method="get" action="<?= admin_url('job-cards'); ?>" class="flex-grow-1" style="min-width:12rem;max-width:24rem">
-        <?php if ($tab !== 'open'): ?><input type="hidden" name="tab" value="<?= html_escape($tab); ?>"><?php endif; ?>
+        <?php if ($tab !== 'in_progress'): ?><input type="hidden" name="tab" value="<?= html_escape($tab); ?>"><?php endif; ?>
         <?php if ($ws !== ''): ?><input type="hidden" name="ws" value="<?= html_escape($ws); ?>"><?php endif; ?>
         <input class="form-control form-control-sm" type="search" name="q" value="<?= html_escape($q); ?>" placeholder="RO, customer, mobile, car number or tag…">
     </form>
@@ -30,8 +30,8 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
 </div>
 
 <nav class="am-stabs" aria-label="Work order status">
-    <?php foreach (array('open' => 'Open') + $S + array('all' => 'All') as $k => $label): $n = (int) ($counts[$k] ?? 0); ?>
-        <a href="<?= $url(array('tab' => $k === 'open' ? NULL : $k, 'p' => NULL)); ?>" class="<?= $tab === $k ? 'active' : ''; ?>" <?= $tab === $k ? 'aria-current="page"' : ''; ?>>
+    <?php foreach (Crm_work_order_model::TABS as $k => $label): $n = (int) ($counts[$k] ?? 0); ?>
+        <a href="<?= $url(array('tab' => $k === 'in_progress' ? NULL : $k, 'p' => NULL)); ?>" class="<?= $tab === $k ? 'active' : ''; ?>" <?= $tab === $k ? 'aria-current="page"' : ''; ?>>
             <span class="mi" aria-hidden="true"><?= $tab_icon[$k]; ?></span><?= $label; ?>
             <span class="am-bub<?= $n ? '' : ' am-zero'; ?>"><?= number_format($n); ?></span>
         </a>
@@ -48,9 +48,11 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
             $total = (float) $r['grand_total']; $got = (float) $r['received']; $due = max(0, round(($r['invoice_number'] ? round($total) : $total) - $got, 2));
             $est = $r['estimate_info'] ? explode(':', $r['estimate_info'], 2) : NULL;
             $tags = Crm_work_order_model::split_tags($r['tags'] ?? ''); ?>
-        <a class="am-wo" href="<?= admin_url('work-orders/'.(int) $r['id']); ?>">
+        <?php $gone = !empty($r['deleted_at']); ?>
+        <<?= $gone ? 'div' : 'a'; ?> class="am-wo<?= $gone ? ' opacity-75' : ''; ?>"<?= $gone ? '' : ' href="'.admin_url('work-orders/'.(int) $r['id']).'"'; ?>>
             <div class="am-wo-top">
-                <span class="badge <?= $badge[$r['status']] ?? 'bg-light'; ?> mt-1"><?= $S[$r['status']] ?? $r['status']; ?></span>
+                <?php if ($gone): ?><span class="badge bg-danger mt-1" title="Deleted <?= html_escape(date('d M Y', strtotime($r['deleted_at']))); ?>">Deleted</span><?php else: ?>
+                <span class="badge <?= $badge[$r['status']] ?? 'bg-light'; ?> mt-1"><?= $S[$r['status']] ?? $r['status']; ?></span><?php endif; ?>
                 <div class="am-wo-nums"><?= html_escape($r['ro_number']); ?><?php if (!empty($r['invoice_number'])): ?> <span class="am-inv"><?= html_escape($r['invoice_number']); ?></span><?php endif; ?><?php if ($r['workshop'] !== '' && isset($workshops[$r['workshop']])): ?> · <?= html_escape($workshops[$r['workshop']]['label']); ?><?php endif; ?></div>
                 <?php if ($est): ?><span class="am-wo-est am-est-<?= html_escape($est[1]); ?>">Est #<?= (int) $est[0]; ?> · <?= html_escape($est_label[$est[1]] ?? $est[1]); ?></span><?php endif; ?>
             </div>
@@ -69,7 +71,7 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
             <?php if (!empty($r['expected_delivery_at']) && !in_array($r['status'], array('delivered', 'returned'), TRUE)): ?>
                 <div class="small mt-1 <?= strtotime($r['expected_delivery_at']) < time() ? 'text-danger' : 'ymo-muted'; ?>">Promised <?= html_escape(date('d M, h:i A', strtotime($r['expected_delivery_at']))); ?></div>
             <?php endif; ?>
-        </a>
+        </<?= $gone ? 'div' : 'a'; ?>>
         <?php endforeach; ?>
     </div>
 
@@ -83,11 +85,14 @@ $url = function (array $set = array()) use ($tab, $ws, $q) {
             $total = (float) $r['grand_total']; $got = (float) $r['received']; $due = max(0, round(($r['invoice_number'] ? round($total) : $total) - $got, 2));
             $est = $r['estimate_info'] ? explode(':', $r['estimate_info'], 2) : NULL;
             $tags = Crm_work_order_model::split_tags($r['tags'] ?? ''); ?>
-            <tr style="cursor:pointer" onclick="if(!event.target.closest('a'))location.href='<?= admin_url('work-orders/'.(int) $r['id']); ?>'">
+            <?php $gone = !empty($r['deleted_at']); ?>
+            <tr<?= $gone ? ' class="opacity-75"' : ' style="cursor:pointer" onclick="if(!event.target.closest(\'a\'))location.href=\''.admin_url('work-orders/'.(int) $r['id']).'\'"'; ?>>
                 <td>
-                    <a href="<?= admin_url('work-orders/'.(int) $r['id']); ?>" class="fw-semibold text-reset text-decoration-none"><?= html_escape($r['ro_number']); ?></a>
+                    <?php if ($gone): ?><span class="fw-semibold"><?= html_escape($r['ro_number']); ?></span><?php else: ?>
+                    <a href="<?= admin_url('work-orders/'.(int) $r['id']); ?>" class="fw-semibold text-reset text-decoration-none"><?= html_escape($r['ro_number']); ?></a><?php endif; ?>
                     <?php if (!empty($r['invoice_number'])): ?><span class="small fw-semibold" style="color:var(--ymo-primary-dark)"><?= html_escape($r['invoice_number']); ?></span><?php endif; ?><br>
-                    <span class="badge <?= $badge[$r['status']] ?? 'bg-light'; ?>"><?= $S[$r['status']] ?? $r['status']; ?></span>
+                    <?php if ($gone): ?><span class="badge bg-danger" title="Deleted <?= html_escape(date('d M Y', strtotime($r['deleted_at']))); ?>">Deleted</span><?php else: ?>
+                    <span class="badge <?= $badge[$r['status']] ?? 'bg-light'; ?>"><?= $S[$r['status']] ?? $r['status']; ?></span><?php endif; ?>
                     <?php if ($r['workshop'] !== '' && isset($workshops[$r['workshop']])): ?><span class="small ymo-muted ms-1"><?= html_escape($workshops[$r['workshop']]['label']); ?></span><?php endif; ?>
                     <?php if ($est): ?><br><span class="am-wo-est am-est-<?= html_escape($est[1]); ?>" style="margin-left:0">Est #<?= (int) $est[0]; ?> · <?= html_escape($est_label[$est[1]] ?? $est[1]); ?></span><?php endif; ?>
                 </td>

@@ -33,14 +33,14 @@ class Crm_work_order_model extends CI_Model
     /** Statuses a technician can move a job to, from => list of to. */
     const TECH_MOVES = array(
         'draft'       => array('in_progress'),
-        'in_progress' => array('on_hold', 'ready'),
-        'on_hold'     => array('in_progress'),
+        'in_progress' => array('ready'),
+        'on_hold'     => array('in_progress', 'ready'),   // old jobs only: On hold is no longer offered
     );
 
     /** Status => label. Order is the normal flow. */
     const STATUSES = array(
         'draft'       => 'Draft',
-        'in_progress' => 'In progress',
+        'in_progress' => 'In process',
         'on_hold'     => 'On hold',
         'ready'       => 'Ready',
         'delivered'   => 'Delivered',
@@ -50,11 +50,20 @@ class Crm_work_order_model extends CI_Model
     /** Allowed moves: from => list of to. */
     const MOVES = array(
         'draft'       => array('in_progress', 'returned'),
-        'in_progress' => array('on_hold', 'ready', 'returned'),
-        'on_hold'     => array('in_progress', 'returned'),
+        'in_progress' => array('ready', 'returned'),
+        'on_hold'     => array('in_progress', 'ready', 'returned'),   // old jobs only
         'ready'       => array('delivered', 'in_progress'),
         'delivered'   => array('in_progress'),   // reopen
         'returned'    => array('in_progress'),   // reopen
+    );
+
+    /** Tabs on the work order list. In process also holds old On hold jobs; the last tab holds returned and deleted ones. */
+    const TABS = array(
+        'draft'       => 'Draft',
+        'in_progress' => 'In process',
+        'ready'       => 'Ready',
+        'delivered'   => 'Delivered',
+        'closed'      => 'Returned & deleted',
     );
 
     /** First RO number when the CRM takes over from OkMechanic (last there was RO2237). */
@@ -335,7 +344,7 @@ class Crm_work_order_model extends CI_Model
         return array('error' => NULL, 'changes' => $changes);
     }
 
-    protected function _base_select()
+    protected function _base_select($with_deleted = FALSE)
     {
         $this->db->select('w.*, u.name AS customer_name, u.mobile AS customer_mobile, u.email AS customer_email,'.self::addr_col($this->db).'
                            v.variant AS vehicle_variant, v.vehicle_number, m.name AS vehicle_make,
@@ -346,8 +355,10 @@ class Crm_work_order_model extends CI_Model
             ->join('vehicle_makes m', 'm.id = v.make_id', 'left')
             ->join('admin_users a', 'a.id = w.advisor_id', 'left')
             ->join('admin_users cb', 'cb.id = w.created_by', 'left')
-            ->join('bookings b', 'b.id = w.booking_id', 'left')
-            ->where('w.deleted_at IS NULL', NULL, FALSE);
+            ->join('bookings b', 'b.id = w.booking_id', 'left');
+        if (!$with_deleted) {
+            $this->db->where('w.deleted_at IS NULL', NULL, FALSE);
+        }
     }
 
     /** Invoice number, amount received and latest estimate for list rows (cards on phones). */
@@ -534,8 +545,12 @@ class Crm_work_order_model extends CI_Model
     {
         $this->ensure_schema();
         $apply = function () use ($tab, $workshop, $q) {
-            $this->_base_select();
-            if ($tab === 'open') {
+            $this->_base_select($tab === 'closed');
+            if ($tab === 'closed') {
+                $this->db->group_start()->where('w.status', 'returned')->or_where('w.deleted_at IS NOT NULL', NULL, FALSE)->group_end();
+            } elseif ($tab === 'in_progress') {
+                $this->db->where_in('w.status', array('in_progress', 'on_hold'));
+            } elseif ($tab === 'open') {
                 $this->db->where_not_in('w.status', array('delivered', 'returned'));
             } elseif (isset(self::STATUSES[$tab])) {
                 $this->db->where('w.status', $tab);
@@ -571,18 +586,26 @@ class Crm_work_order_model extends CI_Model
     public function counts($workshop = '')
     {
         $this->ensure_schema();
-        $out = array_fill_keys(array_keys(self::STATUSES), 0) + array('open' => 0, 'all' => 0);
-        $this->db->select('status, COUNT(*) n', FALSE)->where('deleted_at IS NULL', NULL, FALSE);
+        $out = array_fill_keys(array_keys(self::STATUSES), 0) + array_fill_keys(array_keys(self::TABS), 0) + array('open' => 0, 'all' => 0);
+        $this->db->select('status, deleted_at IS NOT NULL AS gone, COUNT(*) n', FALSE);
         if ($workshop !== '') {
             $this->db->where('workshop', $workshop);
         }
-        foreach ($this->db->group_by('status')->get(self::T)->result_array() as $r) {
-            $out[$r['status']] = (int) $r['n'];
-            $out['all'] += (int) $r['n'];
+        foreach ($this->db->group_by(array('status', 'gone'))->get(self::T)->result_array() as $r) {
+            $n = (int) $r['n'];
+            if ((int) $r['gone'] || $r['status'] === 'returned') {
+                $out['closed'] += $n;
+            }
+            if ((int) $r['gone']) {
+                continue;
+            }
+            $out[$r['status']] += $n;
+            $out['all'] += $n;
             if (!in_array($r['status'], array('delivered', 'returned'), TRUE)) {
-                $out['open'] += (int) $r['n'];
+                $out['open'] += $n;
             }
         }
+        $out['in_progress'] += $out['on_hold'];
         return $out;
     }
 

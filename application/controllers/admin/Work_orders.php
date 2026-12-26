@@ -26,8 +26,12 @@ class Work_orders extends Admin_Controller
             $ws = '';
         }
         $tab = (string) $this->input->get('tab');
-        if ($tab !== 'open' && $tab !== 'all' && !isset(Crm_work_order_model::STATUSES[$tab])) {
-            $tab = 'open';
+        if ($tab === 'returned' || $tab === 'on_hold') {
+            $tab = $tab === 'returned' ? 'closed' : 'in_progress';
+        }
+        // "all" / "open" still work from links (customer page search); they are not shown as tabs.
+        if (!isset(Crm_work_order_model::TABS[$tab]) && $tab !== 'all' && $tab !== 'open') {
+            $tab = 'in_progress';
         }
         $q = trim((string) $this->input->get('q'));
         $per = 25;

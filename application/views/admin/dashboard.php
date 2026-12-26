@@ -98,11 +98,10 @@ $sales = !empty($show_sales) && $crm;
     <?php
     $tiles = array(
         'draft'       => array('radio_button_unchecked', 'Draft', 'grey'),
-        'in_progress' => array('hourglass_top', 'In progress', 'yellow'),
-        'on_hold'     => array('pause_circle', 'On hold', 'red'),
+        'in_progress' => array('hourglass_top', 'In process', 'yellow'),
         'ready'       => array('check_circle', 'Ready', 'blue'),
-        'returned'    => array('undo', 'Returned', 'purple'),
         'delivered'   => array('task_alt', 'Delivered', 'green'),
+        'closed'      => array('delete_sweep', 'Returned & deleted', 'purple'),
     );
     foreach ($tiles as $k => $t): ?>
         <a class="am-tile" href="<?= admin_url('work-orders?tab='.$k); ?>">

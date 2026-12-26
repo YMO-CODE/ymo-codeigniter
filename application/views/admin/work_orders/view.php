@@ -43,7 +43,7 @@ $tlico = function ($e) use ($S) {
     $pos = mb_strrpos((string) $e['detail'], '→');
     $to = $pos === FALSE ? '' : trim(mb_substr((string) $e['detail'], $pos + 1));
     $to = preg_replace('/\s*\(.*$/', '', $to);
-    $map = array('In progress' => array('hourglass_top', '#d49b00', 'Work order in progress'), 'On hold' => array('pause', '#e53935', 'On hold'),
+    $map = array('In progress' => array('hourglass_top', '#d49b00', 'Work order in progress'), 'In process' => array('hourglass_top', '#d49b00', 'Work order in process'), 'On hold' => array('pause', '#e53935', 'On hold'),
         'Ready' => array('check', '#1565c0', 'Car ready to delivery'), 'Delivered' => array('task_alt', '#2e7d32', 'Delivered'),
         'Returned' => array('undo', '#8e24aa', 'Returned'), 'Draft' => array('radio_button_unchecked', '#5f6368', 'Draft'));
     return $map[$to] ?? array('swap_horiz', '#5f6368', 'Status');
@@ -384,7 +384,6 @@ if ($pending || $estimates):
             <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgStart"><span class="mi">play_arrow</span>Start</button>
         <?php endif; ?>
     <?php elseif ($st === 'in_progress'): ?>
-        <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgHold"><span class="mi">pause</span>On hold</button>
         <button type="button" class="ok-btn ok-fill flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReady"><span class="mi">check</span>Ready</button>
     <?php elseif ($st === 'on_hold'): ?>
         <button type="button" class="ok-btn flex-grow-1" data-bs-toggle="modal" data-bs-target="#dlgReturned"><span class="mi">arrow_back</span>Returned</button>
