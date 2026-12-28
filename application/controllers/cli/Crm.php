@@ -98,7 +98,7 @@ class Crm extends CI_Controller
                 $groups[$m][] = $l;
             }
         }
-        $rank = array('new' => 0, 'contacted' => 1, 'quote_sent' => 2);
+        $rank = array('new' => 0, 'contacted' => 1, 'quote_sent' => 2, 'confirmed' => 3);
         $merged = 0;
         foreach ($groups as $m => $leads) {
             if (count($leads) < 2) {

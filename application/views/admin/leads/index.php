@@ -11,7 +11,8 @@ $url_with = function (array $changes) use ($qs_base) {
     }
     return admin_url('leads'.($qs ? '?'.http_build_query($qs) : ''));
 };
-$open_count = (int) ($counts['new'] ?? 0) + (int) ($counts['contacted'] ?? 0) + (int) ($counts['quote_sent'] ?? 0);
+$open_count = 0;
+foreach (crm_lead_open_stages() as $os) { $open_count += (int) ($counts[$os] ?? 0); }
 $tabs = array('open' => array('Open', $open_count));
 foreach ($stage_labels as $slug => $label) {
     $tabs[$slug] = array($label, (int) ($counts[$slug] ?? 0));

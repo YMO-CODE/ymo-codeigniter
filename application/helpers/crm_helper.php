@@ -190,6 +190,7 @@ if (!function_exists('crm_lead_stages')) {
             'new'        => 'New',
             'contacted'  => 'Contacted',
             'quote_sent' => 'Quote sent',
+            'confirmed'  => 'Confirmed - pickup',
             'booked'     => 'Booked',
             'lost'       => 'Lost',
         );
@@ -200,7 +201,8 @@ if (!function_exists('crm_lead_open_stages')) {
     /** Stages that still need work (shown in follow-ups and the board). */
     function crm_lead_open_stages()
     {
-        return array('new', 'contacted', 'quote_sent');
+        // Confirmed stays open: the car still has to be picked up and booked.
+        return array('new', 'contacted', 'quote_sent', 'confirmed');
     }
 }
 
@@ -256,6 +258,8 @@ if (!function_exists('crm_lead_call_outcomes')) {
             'no_answer'  => array('label' => 'No answer / busy',   'stage' => NULL,         'next' => 'tomorrow', 'icon' => 'phone_missed'),
             'interested' => array('label' => 'Interested',         'stage' => 'contacted',  'next' => '2d',       'icon' => 'thumb_up'),
             'quote_sent' => array('label' => 'Quote sent',         'stage' => 'quote_sent', 'next' => '2d',       'icon' => 'request_quote'),
+            // Customer said yes, car to be picked up; no booking / work order yet. The follow-up is the pickup time.
+            'confirmed'  => array('label' => 'Confirmed - pickup', 'stage' => 'confirmed',  'next' => 'tomorrow', 'icon' => 'local_shipping'),
             'booked'     => array('label' => 'Booked',             'stage' => 'booked',     'next' => 'none',     'icon' => 'event_available'),
             'lost'       => array('label' => 'Not going ahead',    'stage' => 'lost',       'next' => 'none',     'icon' => 'block'),
             'note'       => array('label' => 'Just a note',        'stage' => NULL,         'next' => '',         'icon' => 'sticky_note_2'),
@@ -286,6 +290,7 @@ if (!function_exists('crm_lead_stage_badge')) {
             'new'        => 'bg-primary',
             'contacted'  => 'bg-info text-dark',
             'quote_sent' => 'bg-warning text-dark',
+            'confirmed'  => 'bg-success-subtle text-success-emphasis border border-success',
             'booked'     => 'bg-success',
             'lost'       => 'bg-secondary',
         );

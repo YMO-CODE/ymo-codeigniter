@@ -78,7 +78,7 @@ class Crm_lead_model extends CI_Model
                 ->order_by('l.next_follow_up_at IS NULL', 'ASC', FALSE)
                 ->order_by('l.next_follow_up_at', 'ASC')
                 ->order_by('l.created_at', 'ASC')
-                ->order_by("FIELD(l.stage, 'new', 'contacted', 'quote_sent', 'booked', 'lost')", '', FALSE)
+                ->order_by("FIELD(l.stage, 'new', 'contacted', 'quote_sent', 'confirmed', 'booked', 'lost')", '', FALSE)
                 ->order_by('l.id', 'ASC');
         } else {
             // Default: latest enquiry at the top; a new chat message on an older lead counts as new.
@@ -251,6 +251,11 @@ class Crm_lead_model extends CI_Model
         }
         $done = TRUE;
         $t = '`'.self::TABLE.'`';
+        // Stage "confirmed" (to be picked up), added Dec 2026.
+        $col = $this->db->query('SHOW COLUMNS FROM '.$t." LIKE 'stage'")->row_array();
+        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'confirmed'") === FALSE) {
+            $this->db->query('ALTER TABLE '.$t." MODIFY `stage` ENUM('new','contacted','quote_sent','confirmed','booked','lost') NOT NULL DEFAULT 'new'");
+        }
         $have = array_flip($this->db->list_fields(self::TABLE));
         $added = array();
         $want = array(
@@ -935,7 +940,7 @@ class Crm_lead_model extends CI_Model
             return;
         }
         $now = $this->db->escape(date('Y-m-d H:i:s'));
-        if (in_array($stage, array('quote_sent', 'booked'), TRUE)) {
+        if (in_array($stage, array('quote_sent', 'confirmed', 'booked'), TRUE)) {
             $this->db->set('qualified_at', 'COALESCE(qualified_at, '.$now.')', FALSE);
         }
         if ($stage === 'booked') {

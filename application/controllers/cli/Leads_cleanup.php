@@ -158,7 +158,7 @@ class Leads_cleanup extends CI_Controller
             ->from('crm_leads l')
             ->join('crm_lead_sources s', 's.id = l.source_id', 'left')
             ->where('l.deleted_at IS NULL', NULL, FALSE)
-            ->where_in('l.stage', array('new', 'contacted', 'quote_sent'))
+            ->where_in('l.stage', crm_lead_open_stages())
             ->order_by('l.id', 'ASC')
             ->get()->result_array();
 

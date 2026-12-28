@@ -161,8 +161,8 @@ class Verify_crm extends CI_Controller
     private function _check_stage_logic()
     {
         $stages = crm_lead_stages();
-        $this->_assert(array_keys($stages) === array('new', 'contacted', 'quote_sent', 'booked', 'lost'), 'crm_lead_stages(): new, contacted, quote_sent, booked, lost');
-        $this->_assert(crm_lead_open_stages() === array('new', 'contacted', 'quote_sent'), 'Open stages: new, contacted, quote_sent');
+        $this->_assert(array_keys($stages) === array('new', 'contacted', 'quote_sent', 'confirmed', 'booked', 'lost'), 'crm_lead_stages(): new, contacted, quote_sent, confirmed, booked, lost');
+        $this->_assert(crm_lead_open_stages() === array('new', 'contacted', 'quote_sent', 'confirmed'), 'Open stages: new, contacted, quote_sent, confirmed');
         $this->_assert(crm_lead_stage_status('booked') === 'converted', 'booked keeps legacy status converted');
         $this->_assert(crm_lead_stage_status('lost') === 'junk', 'lost keeps legacy status junk');
         $this->_assert(crm_lead_stage_status('contacted') === 'open', 'contacted keeps legacy status open');

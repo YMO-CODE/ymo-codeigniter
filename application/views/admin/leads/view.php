@@ -54,7 +54,7 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
                 <div class="ymo-outcomes mb-3" role="radiogroup" aria-label="Outcome">
                     <?php foreach ($outcomes as $k => $o):
                         if ($k === 'booked' && (!$can_book || $stage === 'booked')) { continue; }
-                        $cls = $k === 'booked' ? 'btn-outline-success' : ($k === 'lost' ? 'btn-outline-danger' : 'btn-outline-primary');
+                        $cls = in_array($k, array('booked', 'confirmed'), TRUE) ? 'btn-outline-success' : ($k === 'lost' ? 'btn-outline-danger' : 'btn-outline-primary');
                     ?>
                         <input type="radio" class="btn-check" name="outcome" id="oc_<?= $k; ?>" value="<?= $k; ?>" data-next="<?= html_escape($o['next'] ?? ''); ?>" required>
                         <label class="btn <?= $cls; ?>" for="oc_<?= $k; ?>"><span class="mi mi-sm mi-leading"><?= html_escape($o['icon'] ?? 'check'); ?></span><?= html_escape($o['label']); ?></label>
@@ -68,7 +68,7 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
                 </div>
                 <textarea class="form-control form-control-sm mb-2" name="note" id="log_note" rows="2" maxlength="5000" placeholder="Note (optional): price quoted, car issue, best time to call"></textarea>
                 <div id="follow_box">
-                    <div class="small mb-1"><span class="ymo-muted">Next call:</span> <strong id="fu_summary"><?= $followup ? html_escape('keep '.date('D d M, h:i A', strtotime($followup['due_at']))) : 'Tomorrow, 10 am'; ?></strong></div>
+                    <div class="small mb-1"><span class="ymo-muted" id="fu_label">Next call:</span> <strong id="fu_summary"><?= $followup ? html_escape('keep '.date('D d M, h:i A', strtotime($followup['due_at']))) : 'Tomorrow, 10 am'; ?></strong></div>
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         <?php
                         $chips = array('today' => 'Later today', 'tomorrow' => 'Tomorrow', '2d' => 'In 2 days', '1w' => 'Next week', '1m' => 'Next month', 'custom' => 'Pick date', 'none' => 'No follow-up');
@@ -259,6 +259,8 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
             lost.querySelector('select').required = isLost;
             note.required = oc === 'note';
             follow.hidden = isLost || isBooked;
+            var fuLabel = document.getElementById('fu_label');
+            if (fuLabel) { fuLabel.textContent = oc === 'confirmed' ? 'Pickup:' : 'Next call:'; }
             var fu = form.querySelector('input[name="follow_up"]:checked');
             date.hidden = !fu || fu.value !== 'custom';
             if (summary) { summary.textContent = !fu ? 'unchanged' : (fu.value === 'custom' ? 'Pick a date below' : fu.dataset.label); }
