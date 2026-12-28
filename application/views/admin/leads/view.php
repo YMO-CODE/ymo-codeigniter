@@ -1,6 +1,6 @@
 <?php defined('BASEPATH') OR exit('No direct script access allowed');
 $stage      = $lead['stage'];
-$is_open    = in_array($stage, crm_lead_open_stages(), TRUE);
+$is_open    = in_array($stage, crm_lead_active_stages(), TRUE);
 $tel        = crm_tel_link($lead['mobile']);
 $wa         = crm_wa_link($lead['mobile']);
 $reasons    = crm_lead_lost_reasons();
@@ -54,7 +54,7 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
                 <div class="ymo-outcomes mb-3" role="radiogroup" aria-label="Outcome">
                     <?php foreach ($outcomes as $k => $o):
                         if ($k === 'booked' && (!$can_book || $stage === 'booked')) { continue; }
-                        $cls = in_array($k, array('booked', 'confirmed'), TRUE) ? 'btn-outline-success' : ($k === 'lost' ? 'btn-outline-danger' : 'btn-outline-primary');
+                        $cls = in_array($k, array('booked', 'confirmed'), TRUE) ? 'btn-outline-success' : ($k === 'lost' ? 'btn-outline-danger' : ($k === 'later' ? 'btn-outline-secondary' : 'btn-outline-primary'));
                     ?>
                         <input type="radio" class="btn-check" name="outcome" id="oc_<?= $k; ?>" value="<?= $k; ?>" data-next="<?= html_escape($o['next'] ?? ''); ?>" required>
                         <label class="btn <?= $cls; ?>" for="oc_<?= $k; ?>"><span class="mi mi-sm mi-leading"><?= html_escape($o['icon'] ?? 'check'); ?></span><?= html_escape($o['label']); ?></label>
@@ -260,7 +260,15 @@ $lead_car_type = trim(($lead['car_make'] ?? '').' '.($lead['car_model'] ?? '')) 
             note.required = oc === 'note';
             follow.hidden = isLost || isBooked;
             var fuLabel = document.getElementById('fu_label');
-            if (fuLabel) { fuLabel.textContent = oc === 'confirmed' ? 'Pickup:' : 'Next call:'; }
+            if (fuLabel) { fuLabel.textContent = oc === 'confirmed' ? 'Pickup:' : (oc === 'later' ? 'Call back on:' : 'Next call:'); }
+            // Later: suggest the 1st of next month, 10 am (staff change it to the date the customer gave).
+            if (oc === 'later' && e.target === picked && !date.value) {
+                var d = new Date(); d = new Date(d.getFullYear(), d.getMonth() + 1, 1, 10, 0);
+                var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+                date.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T10:00';
+            }
+            var noneChip = document.getElementById('fu_none');
+            if (noneChip) { noneChip.disabled = oc === 'later'; if (oc === 'later' && noneChip.checked) { document.getElementById('fu_custom').checked = true; } }
             var fu = form.querySelector('input[name="follow_up"]:checked');
             date.hidden = !fu || fu.value !== 'custom';
             if (summary) { summary.textContent = !fu ? 'unchanged' : (fu.value === 'custom' ? 'Pick a date below' : fu.dataset.label); }

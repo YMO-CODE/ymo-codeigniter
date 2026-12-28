@@ -395,7 +395,7 @@ CREATE TABLE IF NOT EXISTS `crm_leads` (
     `address`             VARCHAR(255) NULL,
     `car_type`            VARCHAR(120) NULL,
     `message`             TEXT NULL,
-    `stage`               ENUM('new','contacted','quote_sent','confirmed','booked','lost') NOT NULL DEFAULT 'new',
+    `stage`               ENUM('new','contacted','quote_sent','confirmed','later','booked','lost') NOT NULL DEFAULT 'new',
     `status`              ENUM('open','converted','junk') NOT NULL DEFAULT 'open',  -- mirrors stage (open / booked / lost)
     `lost_reason`         VARCHAR(40) NULL,
     `priority`            TINYINT NOT NULL DEFAULT 0,

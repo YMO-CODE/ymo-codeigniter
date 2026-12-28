@@ -33,6 +33,33 @@ class Crm_lead_model extends CI_Model
         return 0;
     }
 
+    /**
+     * Later leads whose callback date has come: back to Contacted so they show in Open again
+     * (the follow-up call is already on the advisor's list). Run by cron.
+     * @return int leads woken up
+     */
+    public function wake_later_leads()
+    {
+        if (!$this->db->table_exists(self::TABLE)) {
+            return 0;
+        }
+        $rows = $this->db->select('id')->where('stage', 'later')->where('deleted_at IS NULL', NULL, FALSE)
+            ->group_start()->where('next_follow_up_at <=', date('Y-m-d H:i:s'))->or_where('next_follow_up_at IS NULL', NULL, FALSE)->group_end()
+            ->get(self::TABLE)->result_array();
+        if (!$rows) {
+            return 0;
+        }
+        $this->load->model('crm_lead_activity_model');
+        foreach ($rows as $r) {
+            $this->db->where('id', (int) $r['id'])->where('stage', 'later')
+                ->update(self::TABLE, array('stage' => 'contacted', 'status' => crm_lead_stage_status('contacted'), 'updated_at' => date('Y-m-d H:i:s')));
+            if ($this->db->affected_rows() > 0) {
+                $this->crm_lead_activity_model->add((int) $r['id'], NULL, 'system', 'Callback date reached - back in Open (was Later).', array('stage' => 'contacted'));
+            }
+        }
+        return count($rows);
+    }
+
     public function find($id)
     {
         return $this->db
@@ -78,7 +105,7 @@ class Crm_lead_model extends CI_Model
                 ->order_by('l.next_follow_up_at IS NULL', 'ASC', FALSE)
                 ->order_by('l.next_follow_up_at', 'ASC')
                 ->order_by('l.created_at', 'ASC')
-                ->order_by("FIELD(l.stage, 'new', 'contacted', 'quote_sent', 'confirmed', 'booked', 'lost')", '', FALSE)
+                ->order_by("FIELD(l.stage, 'new', 'contacted', 'quote_sent', 'confirmed', 'later', 'booked', 'lost')", '', FALSE)
                 ->order_by('l.id', 'ASC');
         } else {
             // Default: latest enquiry at the top; a new chat message on an older lead counts as new.
@@ -209,7 +236,7 @@ class Crm_lead_model extends CI_Model
         }
         return $this->db
             ->where('deleted_at IS NULL', NULL, FALSE)
-            ->where_in('stage', crm_lead_open_stages())
+            ->where_in('stage', crm_lead_active_stages())
             ->like('mobile', $m, 'before')
             ->order_by('id', 'DESC')
             ->limit(1)
@@ -251,10 +278,10 @@ class Crm_lead_model extends CI_Model
         }
         $done = TRUE;
         $t = '`'.self::TABLE.'`';
-        // Stage "confirmed" (to be picked up), added Dec 2026.
+        // Stages "confirmed" (to be picked up) and "later" (books next month), added Dec 2026.
         $col = $this->db->query('SHOW COLUMNS FROM '.$t." LIKE 'stage'")->row_array();
-        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'confirmed'") === FALSE) {
-            $this->db->query('ALTER TABLE '.$t." MODIFY `stage` ENUM('new','contacted','quote_sent','confirmed','booked','lost') NOT NULL DEFAULT 'new'");
+        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'later'") === FALSE) {
+            $this->db->query('ALTER TABLE '.$t." MODIFY `stage` ENUM('new','contacted','quote_sent','confirmed','later','booked','lost') NOT NULL DEFAULT 'new'");
         }
         $have = array_flip($this->db->list_fields(self::TABLE));
         $added = array();
@@ -940,7 +967,7 @@ class Crm_lead_model extends CI_Model
             return;
         }
         $now = $this->db->escape(date('Y-m-d H:i:s'));
-        if (in_array($stage, array('quote_sent', 'confirmed', 'booked'), TRUE)) {
+        if (in_array($stage, array('quote_sent', 'confirmed', 'later', 'booked'), TRUE)) {
             $this->db->set('qualified_at', 'COALESCE(qualified_at, '.$now.')', FALSE);
         }
         if ($stage === 'booked') {

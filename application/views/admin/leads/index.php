@@ -97,7 +97,7 @@ $can_edit_details = crm_can('leads.edit');
         <?php endif; ?>
         <?php foreach ($rows as $l):
             $due = !empty($l['next_follow_up_at']) ? strtotime($l['next_follow_up_at']) : NULL;
-            $is_open = in_array($l['stage'], crm_lead_open_stages(), TRUE);
+            $is_open = in_array($l['stage'], crm_lead_active_stages(), TRUE);
             $tel = crm_tel_link($l['mobile']);
         ?>
             <tr class="ymo-row-link" data-href="<?= admin_url('leads/'.$l['id']); ?>">

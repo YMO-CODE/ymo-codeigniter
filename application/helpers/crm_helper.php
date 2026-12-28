@@ -191,6 +191,7 @@ if (!function_exists('crm_lead_stages')) {
             'contacted'  => 'Contacted',
             'quote_sent' => 'Quote sent',
             'confirmed'  => 'Confirmed - pickup',
+            'later'      => 'Later',
             'booked'     => 'Booked',
             'lost'       => 'Lost',
         );
@@ -203,6 +204,17 @@ if (!function_exists('crm_lead_open_stages')) {
     {
         // Confirmed stays open: the car still has to be picked up and booked.
         return array('new', 'contacted', 'quote_sent', 'confirmed');
+    }
+}
+
+if (!function_exists('crm_lead_active_stages')) {
+    /**
+     * Stages that are still alive: the open ones plus Later (customer will book next month;
+     * out of the Open list until its callback date, then back to Contacted).
+     */
+    function crm_lead_active_stages()
+    {
+        return array_merge(crm_lead_open_stages(), array('later'));
     }
 }
 
@@ -260,6 +272,8 @@ if (!function_exists('crm_lead_call_outcomes')) {
             'quote_sent' => array('label' => 'Quote sent',         'stage' => 'quote_sent', 'next' => '2d',       'icon' => 'request_quote'),
             // Customer said yes, car to be picked up; no booking / work order yet. The follow-up is the pickup time.
             'confirmed'  => array('label' => 'Confirmed - pickup', 'stage' => 'confirmed',  'next' => 'tomorrow', 'icon' => 'local_shipping'),
+            // Will book later (e.g. next month): needs a callback date; comes back to Open on that day.
+            'later'      => array('label' => 'Later - next month', 'stage' => 'later',      'next' => 'custom',   'icon' => 'event_upcoming'),
             'booked'     => array('label' => 'Booked',             'stage' => 'booked',     'next' => 'none',     'icon' => 'event_available'),
             'lost'       => array('label' => 'Not going ahead',    'stage' => 'lost',       'next' => 'none',     'icon' => 'block'),
             'note'       => array('label' => 'Just a note',        'stage' => NULL,         'next' => '',         'icon' => 'sticky_note_2'),
@@ -291,6 +305,7 @@ if (!function_exists('crm_lead_stage_badge')) {
             'contacted'  => 'bg-info text-dark',
             'quote_sent' => 'bg-warning text-dark',
             'confirmed'  => 'bg-success-subtle text-success-emphasis border border-success',
+            'later'      => 'bg-light text-dark border',
             'booked'     => 'bg-success',
             'lost'       => 'bg-secondary',
         );

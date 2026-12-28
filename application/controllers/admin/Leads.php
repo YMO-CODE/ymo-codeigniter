@@ -347,6 +347,15 @@ class Leads extends Crm_Controller
             redirect(admin_url('leads/'.$id));
         }
 
+        // Later: a callback date is required (it is when the lead comes back to Open).
+        if ($outcome === 'later') {
+            $later_due = $this->_followup_datetime(trim((string) $this->input->post('follow_up')), (string) $this->input->post('follow_up_date'));
+            if (!$later_due || strtotime($later_due) <= time()) {
+                $this->flash('error', 'Pick the date to call them back (a day in the future).');
+                redirect(admin_url('leads/'.$id));
+            }
+        }
+
         if ($outcome === 'booked') {
             if ($note !== '') {
                 $this->crm_lead_activity_model->add($id, $this->admin['id'], $channel, $note, array('outcome' => 'booked'));
@@ -380,7 +389,7 @@ class Leads extends Crm_Controller
         } else {
             $this->crm_lead_model->update($id, array());
         }
-        if ($outcome === 'interested') {
+        if (in_array($outcome, array('interested', 'confirmed', 'later'), TRUE)) {
             $this->crm_lead_model->mark_qualified($id); // Google Ads "CRM - Qualified lead"
         }
         if (empty($lead['assigned_to'])) {
@@ -405,6 +414,9 @@ class Leads extends Crm_Controller
         $msg = 'Saved.';
         if ($to && $to !== $lead['stage']) {
             $msg = 'Saved - lead is now '.crm_lead_stage_label($to).'.';
+        }
+        if ($outcome === 'later' && !empty($due)) {
+            $msg = 'Saved - lead moved to Later. It comes back to Open on '.date('D d M', strtotime($due)).', with a call due then.';
         }
         $this->flash('success', $msg);
         redirect(admin_url('leads/'.$id));

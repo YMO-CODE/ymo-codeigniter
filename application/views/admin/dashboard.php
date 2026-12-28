@@ -123,6 +123,7 @@ $sales = !empty($show_sales) && $crm;
         array('fiber_new', 'New leads', (int) $crm['new_leads_count'], admin_url('leads?stage=new'), 'not contacted yet', 'orange', FALSE),
         array('sync', 'In progress', (int) ($sc['contacted'] ?? 0) + (int) ($sc['quote_sent'] ?? 0), admin_url('leads'), (int) ($sc['quote_sent'] ?? 0).' quotes sent', 'purple', FALSE),
         array('local_shipping', 'To pick up', (int) ($sc['confirmed'] ?? 0), admin_url('leads?stage=confirmed'), 'confirmed, not booked yet', 'green', FALSE),
+        array('event_upcoming', 'Later', (int) ($sc['later'] ?? 0), admin_url('leads?stage=later'), 'back in Open on their date', 'blue', FALSE),
         array('event_available', 'Booked', (int) ($sc['booked'] ?? 0), admin_url('leads?stage=booked'), 'this month', 'green', FALSE),
     );
     foreach ($st as $t): ?>

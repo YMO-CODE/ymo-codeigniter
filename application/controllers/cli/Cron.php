@@ -107,6 +107,13 @@ class Cron extends CI_Controller
      */
     public function docs()
     {
+        // Later leads whose callback date has come go back to Open.
+        if ($this->db->table_exists('crm_leads')) {
+            $this->load->model('crm_lead_model');
+            if (($woken = $this->crm_lead_model->wake_later_leads()) > 0) {
+                $this->_log('cron.docs later leads back in Open='.$woken);
+            }
+        }
         $this->load->model(array('crm_doc_send_model', 'crm_work_order_model', 'crm_estimate_model', 'crm_billing_model'));
         $this->load->library(array('job_documents', 'job_invoice_service'));
         $done = 0; $ok_n = 0;
@@ -203,6 +210,7 @@ class Cron extends CI_Controller
         if ($this->db->table_exists('crm_leads') && $this->db->field_exists('next_follow_up_at', 'crm_leads')) {
             $this->load->model('crm_lead_model');
             $out['lead_stages'] = $this->crm_lead_model->recalculate_open_stages();
+            $out['later_woken'] = $this->crm_lead_model->wake_later_leads();
         }
 
         return $out;
