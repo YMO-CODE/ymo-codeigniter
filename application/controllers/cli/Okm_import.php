@@ -197,12 +197,27 @@ class Okm_import extends CI_Controller
         echo 'Export taken: '.($data['main']['exported_at'] ?? '?')."\n";
         $t = microtime(TRUE);
         $this->load->library('okm_importer');
+        // Jobs to leave out (already in the CRM): storage/import/okm/skip.txt, one OkMechanic RO number per line.
+        $skip_file = dirname($path).'/skip.txt';
+        if (is_file($skip_file)) {
+            $lines = preg_replace('/#.*$/', '', file($skip_file, FILE_IGNORE_NEW_LINES));
+            $this->okm_importer->set_skip($lines);
+            echo 'Skip list: '.count(array_filter(array_map('trim', $lines)))." RO number(s) from {$skip_file}\n";
+        }
         list($stats, $notes) = $this->okm_importer->run($data['main'], $data['workorder_details'], $apply);
 
         ksort($stats);
         echo "\n-- Counts --\n";
         foreach ($stats as $k => $v) {
             printf("  %-40s %s\n", str_replace('_', ' ', $k), number_format($v));
+        }
+        $dupes = $this->okm_importer->duplicates;
+        if ($dupes) {
+            echo "\n-- Possibly the same job in both systems (same car within 3 days) --\n";
+            echo "   To leave the OkMechanic copy out, put its RO number in skip.txt next to the export and run again.\n";
+            foreach ($dupes as $line) {
+                echo '  '.$line."\n";
+            }
         }
         echo "\n-- Notes --\n";
         foreach ($notes as $n) {

@@ -32,6 +32,10 @@ class Okm_importer
     protected $accounts = NULL;
     protected $billing = NULL;
     protected $now;
+    /** OkMechanic RO numbers to leave out (storage/import/okm/skip.txt), upper-case. */
+    protected $skip = array();
+    /** Possible same job in both systems: list of text lines for the report. */
+    public $duplicates = array();
 
     public function __construct()
     {
@@ -94,10 +98,23 @@ class Okm_importer
      * @param bool  $apply     FALSE = dry run (everything rolled back at the end)
      * @return array [stats, notes]
      */
+    /** RO numbers (one per line, # comments allowed) to leave out of the import. */
+    public function set_skip(array $ro_numbers)
+    {
+        $this->skip = array();
+        foreach ($ro_numbers as $r) {
+            $r = strtoupper(trim((string) $r));
+            if ($r !== '') {
+                $this->skip[$r] = TRUE;
+            }
+        }
+    }
+
     public function run(array $main, array $details, $apply)
     {
         $this->stats = array();
         $this->notes = array();
+        $this->duplicates = array();
         if (!$this->ensure_schema()) {
             return array(array(), array('Could not create the import tables.'));
         }
@@ -203,6 +220,28 @@ class Okm_importer
     protected function _plate($s)
     {
         return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $s));
+    }
+
+    /** A job card made in the CRM itself (not imported) for the same car within 3 days, or NULL. */
+    protected function _crm_twin($plate, $when)
+    {
+        $t = strtotime($when);
+        $rows = $this->db->select('w.id, w.ro_number, w.created_at, w.status, v.vehicle_number, u.name AS customer', FALSE)
+            ->from('crm_work_orders w')
+            ->join('vehicles v', 'v.id = w.vehicle_id')
+            ->join('users u', 'u.id = w.user_id', 'left')
+            ->join(self::MAP.' m', "m.entity = 'work_order' AND m.crm_id = w.id", 'left')
+            ->where('m.crm_id IS NULL', NULL, FALSE)
+            ->where('w.deleted_at IS NULL', NULL, FALSE)
+            ->where('w.created_at >=', date('Y-m-d H:i:s', $t - 3 * 86400))
+            ->where('w.created_at <=', date('Y-m-d H:i:s', $t + 3 * 86400))
+            ->get()->result_array();
+        foreach ($rows as $r) {
+            if ($this->_plate($r['vehicle_number']) === $plate) {
+                return $r;
+            }
+        }
+        return NULL;
     }
 
     // ---- customers & cars ----------------------------------------------------------
@@ -430,6 +469,25 @@ class Okm_importer
         if ($this->_mapped('work_order', $okm_id)) {
             $this->_inc('work_orders_already_imported');
             return;
+        }
+
+        // Same job entered in the CRM as well? (same car within 3 days of each other)
+        $okm_ro = trim((string) $d['repairorder_number']);
+        $plate = $this->_plate(($d['vehicle_info']['vehicle_plate_number'] ?? '') ?: ($row['vehicle_number'] ?? ''));
+        $when = self::parse_date($row['created'] ?? '') ?: (self::parse_date($d['invoice_datetime'] ?? '') ?: '');
+        $twin = ($plate !== '' && $when !== '') ? $this->_crm_twin($plate, $when) : NULL;
+        if ($okm_ro !== '' && isset($this->skip[strtoupper($okm_ro)])) {
+            // Left out on purpose (it stays out while it is on the skip list); linked to the CRM copy when there is one.
+            $this->_map('work_order', $okm_id, $twin ? (int) $twin['id'] : 0);
+            $this->_inc('work_orders_skipped_by_list');
+            $this->_note('Left out '.$okm_ro.' (skip list)'.($twin ? ': the CRM has it as '.$twin['ro_number'].'.' : '.'));
+            return;
+        }
+        if ($twin) {
+            $this->_inc('work_orders_possible_duplicates');
+            $this->duplicates[] = sprintf('%-10s %-12s %s  OkMechanic %s  <->  CRM %s %s (%s, %s)',
+                $okm_ro, $plate, substr($when, 0, 10), number_format($this->_money($d['total_amount'] ?? 0)),
+                $twin['ro_number'], substr($twin['created_at'], 0, 10), $twin['customer'] ?: '-', $twin['status']);
         }
         $ci = (array) ($d['customer_info'] ?? array());
         if (empty($ci['customer_id']) && !empty($row['phone_number'])) {
