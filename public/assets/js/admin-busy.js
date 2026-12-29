@@ -7,6 +7,8 @@
  * - Forms/links that handle themselves with JavaScript (preventDefault) are left alone.
  * - Opt out with data-no-busy on a form, button or link; set your own text with data-busy-text.
  * - Downloads (no page change) and the back button restore the buttons.
+ * - A page that takes longer than a moment to arrive shows a full-screen loader (not a blank
+ *   white screen); so do actions the page sends in the background (fetch / XHR posts).
  */
 (function () {
     'use strict';
@@ -21,13 +23,48 @@
         + '.ymo-busy-btn .ymo-busy-spin{display:inline-block;width:1em;height:1em;margin-right:.45em;vertical-align:-.15em;'
         + 'border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ymo-busy-spin .7s linear infinite}'
         + 'a.ymo-busy-link{opacity:.6;pointer-events:none}'
-        + '@keyframes ymo-busy-spin{to{transform:rotate(360deg)}}';
+        + '@keyframes ymo-busy-spin{to{transform:rotate(360deg)}}'
+        + '#ymo-busy-ov{position:fixed;inset:0;z-index:1990;display:flex;align-items:center;justify-content:center;'
+        + 'background:rgba(255,255,255,.72);opacity:0;pointer-events:none;transition:opacity .15s ease}'
+        + '#ymo-busy-ov.on{opacity:1;pointer-events:auto}'
+        + '#ymo-busy-ov i{width:2.6rem;height:2.6rem;border:3px solid var(--ymo-primary,#3a6f37);border-right-color:transparent;'
+        + 'border-radius:50%;animation:ymo-busy-spin .7s linear infinite}'
+        + '#ymo-busy-mini{position:fixed;right:1rem;bottom:5.2rem;z-index:1990;width:2.2rem;height:2.2rem;border-radius:50%;'
+        + 'background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;align-items:center;justify-content:center}'
+        + '#ymo-busy-mini.on{display:flex}'
+        + '#ymo-busy-mini i{width:1.2rem;height:1.2rem;border:2px solid var(--ymo-primary,#3a6f37);border-right-color:transparent;'
+        + 'border-radius:50%;animation:ymo-busy-spin .7s linear infinite}';
     var style = document.createElement('style');
     style.textContent = css;
     document.head.appendChild(style);
 
+    // Full-screen loader for page changes that are not instant (shown after a short pause so
+    // quick pages do not flash it).
+    var ov = null, ovTimer = null;
+    function showOverlay() {
+        clearTimeout(ovTimer);
+        ovTimer = setTimeout(function () {
+            if (!ov) {
+                ov = document.createElement('div');
+                ov.id = 'ymo-busy-ov';
+                ov.setAttribute('role', 'status');
+                ov.setAttribute('aria-label', 'Loading');
+                ov.innerHTML = '<i></i>';
+                document.body.appendChild(ov);
+            }
+            ov.classList.add('on');
+            // Never trap the screen: a download (CSV, PDF) keeps the page, so let go after a while.
+            ovTimer = setTimeout(hideOverlay, 8000);
+        }, 350);
+    }
+    function hideOverlay() {
+        clearTimeout(ovTimer);
+        if (ov) { ov.classList.remove('on'); }
+    }
+
     var bar = null, barTimer = null, width = 0;
     function startBar() {
+        showOverlay();
         if (!bar) {
             bar = document.createElement('div');
             bar.id = 'ymo-busy-bar';
@@ -43,6 +80,7 @@
         }, 200);
     }
     function stopBar() {
+        hideOverlay();
         clearInterval(barTimer);
         if (bar) {
             bar.style.width = '100%';
@@ -138,6 +176,67 @@
         setTimeout(clearBusy, 15000);
     });
 
-    // Back/forward cache: never come back to a page with stuck spinners.
-    window.addEventListener('pageshow', function (e) { if (e.persisted) { clearBusy(); } });
+    // Back/forward cache: never come back to a page with stuck spinners. A page kept from
+    // before a sign-out is loaded fresh (so it goes to the sign-in page instead).
+    var loadedAt = Date.now();
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) { return; }
+        clearBusy();
+        hideMini(true);
+        try {
+            if (+localStorage.getItem('ymoSignedOutAt') > loadedAt) { location.reload(); }
+        } catch (err) {}
+    });
+
+    // Waiting on the server without a page change (fetch / XHR): a small spinner after a moment.
+    // Background polling (chat, counts) stays silent: only non-GET requests, or GETs that are slow.
+    var mini = null, miniTimer = null, pending = 0;
+    function quietUrl(u) { return /(poll|ping|unread|presence|count|heartbeat|typing|updates|push-key|messages\?since)/i.test(String(u || '')); }
+    function showMini(method, url) {
+        if (quietUrl(url)) { return false; }
+        pending++;
+        clearTimeout(miniTimer);
+        miniTimer = setTimeout(function () {
+            if (pending <= 0) { return; }
+            if (!mini) {
+                mini = document.createElement('div');
+                mini.id = 'ymo-busy-mini';
+                mini.setAttribute('role', 'status');
+                mini.setAttribute('aria-label', 'Working');
+                mini.innerHTML = '<i></i>';
+                document.body.appendChild(mini);
+            }
+            mini.classList.add('on');
+        }, String(method || 'GET').toUpperCase() === 'GET' ? 900 : 300);
+        return true;
+    }
+    function hideMini(all) {
+        pending = all ? 0 : Math.max(0, pending - 1);
+        if (pending === 0) {
+            clearTimeout(miniTimer);
+            if (mini) { mini.classList.remove('on'); }
+        }
+    }
+    if (window.fetch) {
+        var origFetch = window.fetch;
+        window.fetch = function (input, init) {
+            var url = typeof input === 'string' ? input : (input && input.url);
+            var method = (init && init.method) || (input && input.method) || 'GET';
+            var counted = showMini(method, url);
+            var p = origFetch.apply(this, arguments);
+            if (counted) { p.then(function () { hideMini(); }, function () { hideMini(); }); }
+            return p;
+        };
+    }
+    if (window.XMLHttpRequest) {
+        var xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (m, u) { this.__ymo = [m, u]; return xo.apply(this, arguments); };
+        XMLHttpRequest.prototype.send = function () {
+            var x = this, info = x.__ymo || ['GET', ''];
+            if (showMini(info[0], info[1])) {
+                x.addEventListener('loadend', function () { hideMini(); });
+            }
+            return xs.apply(this, arguments);
+        };
+    }
 })();

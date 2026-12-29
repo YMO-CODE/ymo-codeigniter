@@ -78,6 +78,14 @@ class Admin_Controller extends CI_Controller
     {
         parent::__construct();
         ymo_load_db_settings();
+        // PHP sessions send "no-store", which stops phones keeping the previous page for the Back
+        // button: going back then reloads it and shows a blank white screen while it loads.
+        // "no-cache" still makes every new visit ask the server; Back can show the page instantly.
+        if (!headers_sent()) {
+            header_remove('Pragma');
+            header_remove('Expires');
+            header('Cache-Control: private, no-cache, max-age=0');
+        }
         $this->admin = $this->session->userdata('admin') ?: NULL;
         if (empty($this->admin) || empty($this->admin['id'])) {
             // "Keep me signed in": restore from the device cookie instead of asking for the password.

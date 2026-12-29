@@ -64,5 +64,9 @@ $ci = &get_instance();
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= base_url('assets/js/ymo.js'); ?>"></script>
+<script>
+// On the sign-in page = signed out: pages kept for the Back button reload (and come here) instead of showing old data.
+try { localStorage.setItem('ymoSignedOutAt', String(Date.now())); } catch (e) {}
+</script>
 </body>
 </html>
