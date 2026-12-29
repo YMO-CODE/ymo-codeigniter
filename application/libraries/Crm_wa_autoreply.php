@@ -192,6 +192,8 @@ class Crm_wa_autoreply
             $owner = $row ? (int) $row['id'] : 0;
             if ($owner) {
                 $this->CI->db->where('id', (int) $lead_id)->update('crm_leads', array('assigned_to' => $owner));
+                $this->CI->load->model('crm_lead_model');
+                $this->CI->crm_lead_model->announce_assignment((int) $lead_id, $owner, 'Wants a slot (tapped on WhatsApp)');
             }
         }
         if ($owner) {

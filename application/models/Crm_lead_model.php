@@ -530,8 +530,68 @@ class Crm_lead_model extends CI_Model
             $payload['status'] = crm_lead_stage_status($payload['stage']);
             $this->_stamp_stage_times($payload['stage']);
         }
+        // Assigned to someone new? Tell them on their phone (after the save).
+        $new_owner = 0;
+        if (array_key_exists('assigned_to', $payload) && (int) $payload['assigned_to'] > 0) {
+            $cur = $this->db->select('assigned_to')->where('id', (int) $id)->get(self::TABLE)->row_array();
+            if ($cur && (int) $cur['assigned_to'] !== (int) $payload['assigned_to']) {
+                $new_owner = (int) $payload['assigned_to'];
+            }
+        }
         $payload['updated_at'] = date('Y-m-d H:i:s');
         $this->db->where('id', (int) $id)->update(self::TABLE, $payload);
+        if ($new_owner) {
+            $this->announce_assignment((int) $id, $new_owner);
+        }
+    }
+
+    /**
+     * Phone alert (CRM app push) to the person a lead was just assigned to, unless they
+     * assigned it to themselves. Never blocks or breaks the save.
+     */
+    public function announce_assignment($id, $owner_id, $why = '')
+    {
+        if ($id <= 0 || $owner_id <= 0 || is_cli()) {
+            return;
+        }
+        try {
+            $ci = &get_instance();
+            $me = (isset($ci->session) && $ci->session) ? $ci->session->userdata('admin') : NULL;
+            $by_id = is_array($me) && !empty($me['id']) ? (int) $me['id'] : 0;
+            if ($by_id === (int) $owner_id) {
+                return;
+            }
+            $lead = $this->db->select('l.name, l.mobile, l.car_type, l.stage, s.label AS source_label', FALSE)
+                ->from(self::TABLE.' l')->join('crm_lead_sources s', 's.id = l.source_id', 'left')
+                ->where('l.id', (int) $id)->get()->row_array();
+            if (!$lead) {
+                return;
+            }
+            $name = trim((string) $lead['name']);
+            $name = ($name === '' || $name === 'Unknown') ? 'A lead' : $name;
+            $mobile = substr(preg_replace('/\D/', '', (string) $lead['mobile']), -10);
+            $bits = array();
+            if ($why !== '') {
+                $bits[] = $why;
+            } elseif ($by_id && !empty($me['name'])) {
+                $bits[] = 'Assigned by '.$me['name'];
+            }
+            if (strlen($mobile) === 10) {
+                $bits[] = substr($mobile, 0, 5).' '.substr($mobile, 5);
+            }
+            if (trim((string) $lead['car_type']) !== '') {
+                $bits[] = trim($lead['car_type']);
+            }
+            if (!empty($lead['source_label'])) {
+                $bits[] = $lead['source_label'];
+            }
+            // Crm_alerts::to() falls back to everyone when the person has no phone alerts on; here only they should get it.
+            $this->load->model('ymochat_model');
+            $this->ymochat_model->push_to_admins(array((int) $owner_id), '👤 Lead assigned to you · '.$name,
+                implode(' · ', $bits) ?: 'Open the lead to call back.', admin_url('leads/'.(int) $id), 'lead-'.(int) $id.'-assigned');
+        } catch (Throwable $e) {
+            log_message('error', '[lead assign push] #'.$id.': '.$e->getMessage());
+        }
     }
 
     public function assign($id, $admin_id)

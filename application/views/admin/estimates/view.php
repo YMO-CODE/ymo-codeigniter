@@ -120,7 +120,7 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
     <?php if ($by_type[$type]): ?>
     <div class="mt-2">
         <?php foreach ($by_type[$type] as $i => $l): $on = (int) $l['selected'] === 1; ?>
-        <div class="ok-line <?= $on ? '' : 'ok-off'; ?>">
+        <div class="ok-line <?= $on ? '' : 'ok-off ok-hidden-off d-none'; ?>">
             <?php if ($edit): ?>
             <?= form_open($base.'/lines/'.(int) $l['id'].'/toggle', array('class' => 'm-0')); ?><button class="ok-chk" title="<?= $on ? 'Leave out' : 'Include'; ?>"><span class="mi"><?= $on ? 'check_box' : 'check_box_outline_blank'; ?></span></button><?= form_close(); ?>
             <?php else: ?><span class="ok-chk"><?= $i + 1; ?></span><?php endif; ?>
@@ -140,6 +140,9 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
             <?php endif; ?>
         </div>
         <?php endforeach; ?>
+        <?php $n_off = count(array_filter($by_type[$type], function ($l) { return !(int) $l['selected']; })); if ($n_off && $edit): ?>
+        <button type="button" class="btn btn-link btn-sm px-0 ymo-muted" data-es-show-off><span class="mi mi-sm mi-leading">visibility</span>Show <?= $n_off; ?> left-out item<?= $n_off > 1 ? 's' : ''; ?></button>
+        <?php endif; ?>
     </div>
     <div class="ok-sub"><span>Subtotal</span><span><?= $money($sub); ?></span></div>
     <?php endif; ?>
@@ -147,7 +150,7 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
 <?php endforeach; ?>
 
 <div class="okc"><div class="ok-total"><span>Estimated amount</span><span class="v"><?= $money($est['grand_total']); ?></span></div>
-    <?php if (count(array_filter($lines, function ($l) { return !(int) $l['selected']; }))): ?><div class="small ymo-muted mt-1">Unticked items are left out of the total and are not copied to the work order.</div><?php endif; ?>
+    <?php if (count(array_filter($lines, function ($l) { return !(int) $l['selected']; }))): ?><div class="small ymo-muted mt-1">Left-out (unticked) items are hidden, not in the total and not copied to the work order.</div><?php endif; ?>
 </div>
 
 <?php if ($edit): ?>
@@ -245,3 +248,12 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
 })();
 </script>
 <?php $this->load->view('admin/work_orders/_share_pdf'); ?>
+<style>.ok-hidden-off b, .ok-hidden-off .ok-lt span { text-decoration: none !important; }</style>
+<script>
+document.querySelectorAll('[data-es-show-off]').forEach(function (b) {
+    b.addEventListener('click', function () {
+        b.closest('.mt-2').querySelectorAll('.ok-hidden-off').forEach(function (l) { l.classList.remove('d-none'); });
+        b.remove();
+    });
+});
+</script>
