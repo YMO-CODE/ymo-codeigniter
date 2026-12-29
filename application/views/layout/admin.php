@@ -23,6 +23,33 @@ $page_title = isset($title) ? $title.' - Admin · '.$brand_name : 'Admin · '.$b
     <script>
     // YMO CRM app: the service worker shows YMOChat alerts even when the CRM is closed.
     if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/ymochat-sw.js').catch(function () {}); }); }
+    // Alert tapped: open the page it is about (the service worker sends it, or left it in a cache
+    // when the app had to start first). Only within 60 s of the tap, only on this host.
+    (function () {
+        function go(url) {
+            try {
+                var u = new URL(url, location.href);
+                if (u.origin !== location.origin || u.href === location.href) { return; }
+                location.href = u.href;
+            } catch (e) {}
+        }
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', function (e) {
+                if (e.data && e.data.type === 'ymo-open' && e.data.url) { go(e.data.url); }
+            });
+        }
+        if (window.caches) {
+            caches.open('ymo-pending').then(function (c) {
+                return c.match('/__ymo_pending').then(function (r) {
+                    if (!r) { return; }
+                    return r.json().then(function (p) {
+                        c.delete('/__ymo_pending');
+                        if (p && p.url && Date.now() - p.at < 60000) { go(p.url); }
+                    });
+                });
+            }).catch(function () {});
+        }
+    })();
     // Phones that installed the app when it opened on YMOChat keep that start page (iPhone never
     // updates it). On a fresh launch of the installed app straight onto YMOChat, go Home instead.
     // Alert taps open YMOChat with ?v=... so they are not affected.

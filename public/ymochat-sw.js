@@ -32,20 +32,32 @@ function ymoAlertUrl(raw) {
     return self.location.origin + path + u.search + u.hash;
 }
 
+// The page to open is also kept for 60 s in a small cache: on iPhone the installed app can
+// start on its home page instead of the alert's page, and the page then moves itself there.
+function ymoKeepPending(url) {
+    return caches.open('ymo-pending').then(function (c) {
+        return c.put('/__ymo_pending', new Response(JSON.stringify({ url: url, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
+    }).catch(function () {});
+}
+
 self.addEventListener('notificationclick', function (e) {
     e.notification.close();
     var url = ymoAlertUrl(e.notification.data && e.notification.data.url);
-    e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    e.waitUntil(ymoKeepPending(url).then(function () {
+        return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    }).then(function (list) {
         var mine = list.filter(function (c) { return c.url.indexOf(self.location.origin) === 0; });
         for (var i = 0; i < mine.length; i++) {
             if (mine[i].url === url && 'focus' in mine[i]) { return mine[i].focus(); }
         }
         var c = mine[0];
-        if (c && 'navigate' in c) {
-            return c.navigate(url).then(function (w) {
-                if (w) { return w.focus(); }
-                return self.clients.openWindow(url);
-            }).catch(function () { return self.clients.openWindow(url); });
+        if (c) {
+            // Bring the open CRM forward and tell it which page to open. Client.navigate() is not
+            // reliable on iPhone (it can resolve without moving), so the page does the move itself.
+            var focus = ('focus' in c) ? c.focus().catch(function () { return c; }) : Promise.resolve(c);
+            return focus.then(function (w) {
+                (w || c).postMessage({ type: 'ymo-open', url: url });
+            });
         }
         return self.clients.openWindow(url);
     }));

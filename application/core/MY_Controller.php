@@ -84,6 +84,7 @@ class Admin_Controller extends CI_Controller
             $this->load->model('admin_model');
             $row = $this->admin_model->remember_restore();
             if (!$row) {
+                $this->_remember_next();
                 redirect(admin_url('login'));
             }
             $this->admin = crm_admin_start_session($row, $row['login_at']);
@@ -96,12 +97,24 @@ class Admin_Controller extends CI_Controller
                 $this->admin_model->remember_clear((int) $this->admin['id']);
                 $this->session->unset_userdata('admin');
                 $this->session->set_flashdata('info', 'Your access was changed. Please sign in again.');
+                $this->_remember_next();
                 redirect(admin_url('login'));
             }
         }
         if (function_exists('crm_refresh_permissions')) {
             crm_refresh_permissions();
             $this->admin = $this->session->userdata('admin') ?: $this->admin;
+        }
+    }
+
+    /** Page to come back to after signing in (e.g. the lead an alert was about). GET pages only. */
+    protected function _remember_next()
+    {
+        if ($this->input->method() === 'get' && !$this->input->is_ajax_request()) {
+            $uri = (string) $this->input->server('REQUEST_URI');
+            if ($uri !== '' && $uri[0] === '/' && strpos($uri, '//') !== 0) {
+                $this->session->set_userdata('admin_next', mb_substr($uri, 0, 500));
+            }
         }
     }
 

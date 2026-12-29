@@ -17,13 +17,13 @@ class Auth extends CI_Controller
     public function login()
     {
         if ($this->session->userdata('admin')) {
-            redirect(admin_url('dashboard'));
+            redirect($this->_after_login());
         }
         // "Keep me signed in" on this device: straight back in (also after an app update signs everyone out).
         if ($this->input->method() !== 'post' && ($row = $this->admin_model->remember_restore())) {
             crm_admin_start_session($row, $row['login_at']);
             $this->session->unset_userdata('info'); // drop "signed out because the app was updated"
-            redirect(admin_url('dashboard'));
+            redirect($this->_after_login());
         }
 
         if ($this->input->method() === 'post') {
@@ -45,7 +45,7 @@ class Auth extends CI_Controller
                     if ($this->input->post('remember')) {
                         $this->admin_model->remember_issue((int) $row['id'], (int) $row['login_at']);
                     }
-                    redirect(admin_url('dashboard'));
+                    redirect($this->_after_login());
                 }
             }
         }
@@ -53,6 +53,19 @@ class Auth extends CI_Controller
         $this->load->view('admin/auth/login', array(
             'title' => 'Admin sign-in',
         ));
+    }
+
+    /** Back to the page that sent them to sign in (an alert's lead, job card…), else Home. */
+    protected function _after_login()
+    {
+        $next = (string) $this->session->userdata('admin_next');
+        $this->session->unset_userdata('admin_next');
+        if ($next !== '' && $next[0] === '/' && strpos($next, '//') !== 0 && stripos($next, 'login') === FALSE && stripos($next, 'logout') === FALSE) {
+            $host = parse_url(admin_url(), PHP_URL_SCHEME).'://'.parse_url(admin_url(), PHP_URL_HOST);
+            $port = parse_url(admin_url(), PHP_URL_PORT);
+            return $host.($port ? ':'.$port : '').$next;
+        }
+        return admin_url('dashboard');
     }
 
     public function logout()
