@@ -74,6 +74,15 @@ $tlico = function ($e) use ($S) {
 <?php $this->load->view('admin/partials/doc_delivery', array('ds' => $doc_send ?? NULL, 'label' => 'This job card')); ?>
 <?php if (!empty($invoice)) { $this->load->view('admin/partials/doc_delivery', array('ds' => $inv_send ?? NULL, 'label' => 'Invoice '.$invoice['invoice_number'])); } ?>
 
+<?php foreach (($est_pending ?? array()) as $ep):
+    $ep_st = array('draft' => 'not sent yet', 'sent' => 'sent, waiting for approval', 'approved' => 'approved, not copied yet', 'converted' => 'changed after it was copied'); ?>
+<div class="alert alert-warning small py-2 px-3 mb-2 d-flex gap-2 align-items-start">
+    <span class="mi mi-sm">pending_actions</span>
+    <div><strong><?= (int) $ep['n']; ?> item<?= (int) $ep['n'] > 1 ? 's' : ''; ?> from estimate <?= html_escape($ep['es_number']); ?> <?= (int) $ep['n'] > 1 ? 'are' : 'is'; ?> not on this work order yet</strong> (estimate <?= $ep_st[$ep['status']] ?? $ep['status']; ?>).
+        <a href="<?= admin_url('estimates/'.(int) $ep['id']); ?>">Open the estimate</a> and tap <em><?= $ep['status'] === 'approved' || $ep['status'] === 'converted' ? 'Copy to work order' : 'Approved'; ?></em> once the customer agrees.</div>
+</div>
+<?php endforeach; ?>
+
 <!-- Status (+ invoice) -->
 <div class="okc p-0 ok-stcard">
     <div class="ok-status p-3">

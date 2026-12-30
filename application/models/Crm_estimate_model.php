@@ -391,6 +391,23 @@ class Crm_estimate_model extends CI_Model
      * and lines that were copied before but are now unticked are removed (unless already done).
      * @return array [added, updated, removed]
      */
+    /**
+     * Estimates of this work order with ticked items that are not on the work order yet
+     * (shown on the job card, so nobody thinks they were copied).
+     * @return array<int,array{id:int,es_number:string,status:string,n:int}>
+     */
+    public function pending_for_work_order($wo_id)
+    {
+        return $this->db->select('e.id, e.es_number, e.status, COUNT(l.id) AS n', FALSE)
+            ->from(self::T.' e')
+            ->join(self::T_LINES.' l', 'l.estimate_id = e.id AND l.selected = 1 AND l.wo_line_id IS NULL')
+            ->where('e.work_order_id', (int) $wo_id)
+            ->where('e.deleted_at IS NULL', NULL, FALSE)
+            ->where_in('e.status', array('draft', 'sent', 'approved', 'converted'))
+            ->group_by('e.id')->order_by('e.id', 'DESC')
+            ->get()->result_array();
+    }
+
     public function copy_to_work_order(array $est, $wo_id, $admin_id)
     {
         $wm = $this->crm_work_order_model;

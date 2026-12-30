@@ -173,11 +173,11 @@ $wsname = ($est['workshop'] !== '' && isset($workshops[$est['workshop']])) ? $wo
 <!-- Estimate approved? -->
 <div class="modal fade ok-dlg" id="esApprove" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
     <div class="modal-header pb-1"><h5 class="modal-title">Estimate approved?</h5></div>
-    <div class="modal-body pt-1">Estimate will be marked approved by the customer. <strong>Approve with convert</strong> also copies the ticked items to <?= !empty($est['ro_number']) ? html_escape($est['ro_number']) : 'a work order (the car\'s open one, or a new one)'; ?>.</div>
-    <div class="modal-footer flex-column align-items-end gap-1 pt-0">
-        <?= form_open($base.'/approve'); ?><button class="btn btn-link">Estimate approved</button><?= form_close(); ?>
-        <?= form_open($base.'/approve'); ?><input type="hidden" name="convert" value="1"><button class="btn btn-link">Estimate approve with convert</button><?= form_close(); ?>
-        <button type="button" class="btn btn-link" data-bs-dismiss="modal">Cancel</button>
+    <div class="modal-body pt-1">The customer approved: the ticked items are copied to <?= !empty($est['ro_number']) ? html_escape($est['ro_number']) : 'a work order (the car\'s open one, or a new one)'; ?> so the work can start.</div>
+    <div class="modal-footer flex-column align-items-stretch gap-1 pt-0">
+        <?= form_open($base.'/approve'); ?><input type="hidden" name="convert" value="1"><button class="btn btn-primary w-100"><span class="mi mi-sm mi-leading">move_down</span>Approve &amp; copy to <?= !empty($est['ro_number']) ? html_escape($est['ro_number']) : 'work order'; ?></button><?= form_close(); ?>
+        <?= form_open($base.'/approve'); ?><button class="btn btn-link btn-sm ymo-muted">Approve only (copy later)</button><?= form_close(); ?>
+        <button type="button" class="btn btn-link btn-sm" data-bs-dismiss="modal">Cancel</button>
     </div>
 </div></div></div>
 
