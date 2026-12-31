@@ -3704,6 +3704,7 @@ if (!function_exists('marketing_llms_txt')) {
         $lines[] = '';
         $lines[] = '## Optional';
         $lines[] = '- [About us]('.marketing_canonical_url('about-us').')';
+        $lines[] = '- [SUV service Pune]('.marketing_canonical_url('suv-car-service-pune').')';
         $lines[] = '- [Luxury car service Pune]('.marketing_canonical_url('premium-luxury-car-service-pune').')';
         $lines[] = '- [Why choose YMO]('.marketing_canonical_url('why-choose-ymo').')';
         $lines[] = '';

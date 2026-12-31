@@ -302,6 +302,52 @@ $pages = array(
         ),
         'view'             => 'marketing/page',
     ),
+    'suv-car-service-pune' => array(
+        // SUV / MUV category page (Dec 2026). Model-level detail lives on brand pages; this page links to them rather than repeating it.
+        'title'            => 'SUV Service in Pune — From ₹2,999 | Free Pickup | YMO',
+        'meta_title'       => 'SUV Service in Pune — From ₹2,999 | Free Pickup | YMO',
+        'meta_description' => 'SUV & 7-seater car service in Pune from ₹2,999. Tyres, brakes, suspension, AC & diesel care for Creta, XUV700, Fortuner, Innova & more. Free pick-up.',
+        'h1'               => 'SUV Service in Pune',
+        'hero_lead'        => 'SUV and 7-seater service from ₹2,999. Free pick-up from Hinjewadi, Warje and Punawale workshops, upfront estimate on WhatsApp, pay after delivery.',
+        'hero_hide_secondary' => TRUE,
+        'intro'            => 'SUVs and 7-seaters work harder than hatchbacks: more weight on the brakes and suspension, bigger tyres, and diesel engines that need the right oil, filters and AdBlue. YMO services compact SUVs, mid-size SUVs and MUVs at our Pune workshops in Hinjewadi, Warje and Punawale, with free pick-up, an itemised estimate on WhatsApp before any work, and photo and video updates at every stage.',
+        'body'             => '<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">SUV service prices in Pune</h2>'
+            .'<div class="table-responsive"><table class="table"><thead><tr><th>Job</th><th>SUV / MUV from</th></tr></thead><tbody>'
+            .'<tr><td>Complete car service (oil, filters, brakes, top-ups, wash, multi-point check)</td><td>₹2,999</td></tr>'
+            .'<tr><td>Car AC service and gas top-up</td><td>₹1,599</td></tr>'
+            .'<tr><td>Denting and painting</td><td>₹4,500 per panel</td></tr>'
+            .'<tr><td>Premium and luxury SUVs</td><td>Priced after inspection</td></tr>'
+            .'</tbody></table></div>'
+            .'<p class="md-body-md mb-0">Prices depend on the model, engine and what is due. Larger and premium SUVs cost more, so we always send an itemised estimate on WhatsApp and start only after you approve it. Every car service comes with a free wheel alignment or free wiper blades, your choice.</p></div>'
+            .'<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">What we check on an SUV</h2>'
+            .'<h3 id="tyres-alignment" class="md-title-md mt-4 mb-2">Tyres, alignment and balancing</h3>'
+            .'<p class="md-body-md mb-3">Heavier SUVs wear tyres faster and unevenly, especially after potholes and highway trips. We check tread and pressures and rotate the tyres, and our in-house wheel alignment corrects pulling and uneven wear.</p>'
+            .'<h3 id="brakes-suspension" class="md-title-md mt-4 mb-2">Brakes and suspension</h3>'
+            .'<p class="md-body-md mb-3">More weight means more load on pads, discs, shock absorbers and bushes. We measure pad and disc wear, check for suspension knocks and leaks, and tell you what can wait and what cannot.</p>'
+            .'<h3 id="diesel-engine" class="md-title-md mt-4 mb-2">Diesel engines, AdBlue and 4×4</h3>'
+            .'<p class="md-body-md mb-3">Most mid-size SUVs in Pune run on diesel. We use the oil grade your manufacturer specifies, change fuel and air filters on schedule, top up AdBlue where fitted, and check 4×4 and transfer-case systems on models that have them.</p>'
+            .'<h3 id="ac-cabin" class="md-title-md mt-4 mb-2">AC and cabin for 7-seaters</h3>'
+            .'<p class="md-body-md mb-3">Third-row cars often have a rear AC unit. We check both front and rear cooling, the cabin filter and the blower so the whole cabin stays cool in summer.</p></div>'
+            .'<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">SUVs and MUVs we service</h2>'
+            .'<p class="md-body-md mb-3">Compact SUVs such as the Hyundai Creta and Venue, Kia Seltos and Sonet, Maruti Brezza and Grand Vitara, and Tata Nexon and Punch; mid-size SUVs such as the Mahindra XUV700, Scorpio N and Thar, Tata Harrier and Safari, and MG Hector; and MUVs such as the Toyota Innova Crysta and Hycross, Maruti Ertiga and XL6, and Kia Carens. We also service the Toyota Fortuner and other full-size SUVs.</p>'
+            .'<p class="md-body-md mb-0">Model-specific notes: <a href="/hyundai-car-service-in-pune">Hyundai</a> · <a href="/kia-car-service-in-pune">Kia</a> · <a href="/mahindra-car-service-in-pune">Mahindra</a> · <a href="/tata-car-service-in-pune">Tata</a> · <a href="/toyota-car-service-in-pune">Toyota</a> · <a href="/maruti-suzuki-car-service-in-pune">Maruti Suzuki</a> · <a href="/mg-car-service-in-pune">MG</a>. For BMW, Mercedes-Benz, Audi, Volvo and Land Rover SUVs, see <a href="/premium-luxury-car-service-pune">luxury car service</a>.</p></div>'
+            .'<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Our Pune workshops</h2>'
+            .'<p class="md-body-md mb-0">Drive in or book a free pick-up from the workshop nearest you: <a href="/best-car-services-hinjewadi-pune">Hinjewadi</a> (Phase 1, Rajiv Gandhi Infotech Park), <a href="/car-servicing-in-warje-pune">Warje</a> (Dhayari Phata) and <a href="/car-servicing-in-punawale-pune">Punawale</a> (Kate Wasti Road). Call <a href="tel:+917558783868">+91 75587 83868</a> or <a href="https://wa.me/917744065904">WhatsApp us</a> with your model for a quote.</p></div>',
+        'page_type'            => 'service',
+        'city_slug'            => 'pune',
+        'title_locked'         => TRUE,
+        'updated_at'           => '2026-12-31',
+        'quick_answer'         => 'SUV and 7-seater car service in Pune from ₹2,999 (premium SUVs priced after inspection), with free pick-up from YMO workshops in Hinjewadi, Warje and Punawale, tyre, brake, suspension and diesel checks, WhatsApp photo updates, and a free wheel alignment or wiper blades with every car service.',
+        'og_image'             => '/assets/img/marketing/2022/03/complete-car-servicing-in-pune-1-scaled.jpg',
+        'faq'                  => array(
+            array('q' => 'How much does SUV servicing cost in Pune?', 'a' => 'Complete SUV and MUV servicing starts from ₹2,999. Larger and premium SUVs cost more, depending on the model and what is due. You get an itemised estimate on WhatsApp before any work starts.'),
+            array('q' => 'Do you service 7-seaters like the Innova, XUV700 and Ertiga?', 'a' => 'Yes. We service MUVs and 7-seaters including the Toyota Innova Crysta and Hycross, Mahindra XUV700, Maruti Ertiga and XL6, and Kia Carens, including rear AC units.'),
+            array('q' => 'Do you service the Toyota Fortuner?', 'a' => 'Yes. Full-size SUVs such as the Fortuner are priced after inspection because parts and oil quantities are higher. Send us the model and kilometres on WhatsApp for a quote.'),
+            array('q' => 'Is there an offer on SUV servicing?', 'a' => 'Yes. Every car service comes with a free wheel alignment or free wiper blades, your choice.'),
+            array('q' => 'Can you pick up my SUV from home?', 'a' => 'Yes. Pick-up and drop are free from our Hinjewadi, Warje and Punawale workshops, and we send WhatsApp photo and video updates while your SUV is in the workshop.'),
+        ),
+        'view'             => 'marketing/page',
+    ),
     'premium-luxury-car-service-pune' => array(
         'title'            => 'Luxury Car Services in Pune | Premium Maintenance & Repairs',
         'meta_description' => 'Get expert maintenance for Mercedes, BMW, Audi & more. Original parts, affordable rates, trained mechanics. Book now for premium luxury car services in Pune!',

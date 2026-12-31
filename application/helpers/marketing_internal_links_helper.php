@@ -425,6 +425,7 @@ if (!function_exists('marketing_footer_extra_link_sections')) {
             'links' => array(
                 array('label' => 'Blog & guides', 'slug' => 'blog'),
                 array('label' => 'AMC plans', 'slug' => 'car-amc-plans'),
+                array('label' => 'SUV service', 'slug' => 'suv-car-service-pune'),
                 array('label' => 'Luxury car service', 'slug' => 'premium-luxury-car-service-pune'),
                 array('label' => 'Oil change guide', 'slug' => 'blog/best-oil-change-service-in-pune'),
                 array('label' => 'Car spare parts', 'slug' => 'ymo-spares'),
@@ -516,6 +517,7 @@ if (!function_exists('marketing_internal_link_outbound_map')) {
         }
         $add('', 'services');
         $add('', 'brands');
+        $add('', 'suv-car-service-pune');
         $add('', 'premium-luxury-car-service-pune');
         $add('', 'why-choose-ymo');
 
