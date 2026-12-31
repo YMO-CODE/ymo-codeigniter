@@ -31,6 +31,7 @@ Inspect each URL (must be **www + HTTPS**), then **Request indexing**:
 | P1 | `https://www.yourmechaniconline.com/affordable-car-servicing-in-wakad-pune` |
 | P1 | `https://www.yourmechaniconline.com/the-best-car-servicing-in-baner` |
 | P1 | `https://www.yourmechaniconline.com/car-servicing-in-warje-pune` |
+| P1 | `https://www.yourmechaniconline.com/car-servicing-in-punawale-pune` |
 
 ## 4. Removals (optional)
 

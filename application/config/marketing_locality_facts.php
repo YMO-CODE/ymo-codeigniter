@@ -84,6 +84,12 @@ return array(
             'local_jobs'    => 'Monsoon brake checks, AC servicing before summer, and clutch wear from Sinhagad Road and Chandni Chowk traffic.',
             'hours'         => 'Open every day, 9 AM–8 PM.',
         ),
+        'punawale' => array(
+            'landmarks'     => 'Kate Wasti Road, Koyate Nagar, Ravet BRTS, and the Mumbai–Bangalore Highway',
+            'drive_context' => 'Our workshop is on Kate Wasti Road in Punawale, so pick-ups from Punawale, Ravet, Tathawade and Kiwale are short local runs.',
+            'local_jobs'    => 'Highway-trip servicing, AC servicing before summer, and brake and suspension checks for daily Hinjewadi commutes.',
+            'hours'         => 'Open 9:30 AM–8 PM, closed Tuesdays.',
+        ),
     ),
     'indore' => array(
         'vijay_nagar' => array(

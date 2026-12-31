@@ -44,13 +44,14 @@ return array(
             'pimple_saudagar' => array('label' => 'Pimple Saudagar', 'slug' => 'car-servicing-in-pimple-saudagar-pune'),
             'kalyani_nagar' => array('label' => 'Kalyani Nagar', 'slug' => 'car-servicing-in-kalyani-nagar-pune'),
             'warje'       => array('label' => 'Warje', 'slug' => 'car-servicing-in-warje-pune'),
+            'punawale'    => array('label' => 'Punawale', 'slug' => 'car-servicing-in-punawale-pune'),
         ),
-        'neighborhoods' => array('Baner', 'Wakad', 'Hinjewadi', 'Aundh', 'Bavdhan', 'Viman Nagar', 'Kharadi', 'Koregaon Park', 'Kothrud', 'Hadapsar', 'Magarpatta', 'Wagholi', 'Pimple Saudagar', 'Kalyani Nagar', 'Warje'),
-        'quick_answer' => 'Your Mechanic Online offers doorstep car servicing across 15 Pune neighbourhoods with free pick-up and drop, transparent pricing from ₹2,499, and full workshop services.',
+        'neighborhoods' => array('Baner', 'Wakad', 'Hinjewadi', 'Aundh', 'Bavdhan', 'Viman Nagar', 'Kharadi', 'Koregaon Park', 'Kothrud', 'Hadapsar', 'Magarpatta', 'Wagholi', 'Pimple Saudagar', 'Kalyani Nagar', 'Warje', 'Punawale'),
+        'quick_answer' => 'Your Mechanic Online offers doorstep car servicing across 16 Pune neighbourhoods with free pick-up and drop, transparent pricing from ₹2,499, and full workshop services.',
         'faq' => array(
             array('q' => 'What is the cost of car servicing in Pune?', 'a' => 'Complete car servicing in Pune starts from ₹2,499. Rubbing and polishing packages start at ₹6,500 and interior deep cleaning from ₹2,500. YMO provides upfront estimates before work begins.'),
-            array('q' => 'Does YMO offer doorstep pick-up in Pune?', 'a' => 'Yes. We provide free doorstep pick-up and delivery across Baner, Wakad, Hinjewadi, Warje, Kharadi, Kothrud, Hadapsar, Magarpatta, Viman Nagar, and all listed Pune areas.'),
-            array('q' => 'Which areas in Pune do you serve?', 'a' => 'We serve 15 Pune neighbourhoods including Baner, Wakad, Hinjewadi, Warje, Aundh, Bavdhan, Viman Nagar, Kharadi, Koregaon Park, Kothrud, Hadapsar, Magarpatta, Wagholi, Pimple Saudagar, and Kalyani Nagar.'),
+            array('q' => 'Does YMO offer doorstep pick-up in Pune?', 'a' => 'Yes. We provide free doorstep pick-up and delivery across Baner, Wakad, Hinjewadi, Warje, Punawale, Kharadi, Kothrud, Hadapsar, Magarpatta, Viman Nagar, and all listed Pune areas.'),
+            array('q' => 'Which areas in Pune do you serve?', 'a' => 'We serve 16 Pune neighbourhoods including Baner, Wakad, Hinjewadi, Warje, Punawale, Aundh, Bavdhan, Viman Nagar, Kharadi, Koregaon Park, Kothrud, Hadapsar, Magarpatta, Wagholi, Pimple Saudagar, and Kalyani Nagar.'),
         ),
     ),
     'indore' => array(

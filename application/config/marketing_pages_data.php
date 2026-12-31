@@ -75,10 +75,10 @@ $pages = array(
     ),
     'locations/pune' => array(
         'title'            => 'Car Servicing in Pune - Your Mechanic Online',
-        'meta_description' => 'Book car service in Pune — Baner, Wakad, Hinjewadi, Warje, Kharadi, Kothrud, Viman Nagar & 15 areas. Free pick-up from ₹2,499.',
+        'meta_description' => 'Book car service in Pune — Baner, Wakad, Kharadi, Kothrud, Viman Nagar, Hadapsar & 16 areas. Free pick-up from ₹2,499.',
         'h1'               => 'Car servicing in Pune',
         'intro'            => 'Doorstep pick-up, periodic service, AC repair, denting & polishing across Pune.',
-        'quick_answer'     => 'Your Mechanic Online offers doorstep car servicing across 15 Pune neighbourhoods with free pick-up, transparent pricing from ₹2,499, and full workshop services.',
+        'quick_answer'     => 'Your Mechanic Online offers doorstep car servicing across 16 Pune neighbourhoods with free pick-up, transparent pricing from ₹2,499, and full workshop services.',
         'body'             => '',
         'page_type'        => 'hub',
         'city_slug'        => 'pune',
@@ -90,7 +90,7 @@ $pages = array(
         'faq'              => array(
             array('q' => 'What is the cost of car servicing in Pune?', 'a' => 'Complete car servicing in Pune starts from ₹2,499. Rubbing and polishing packages start at ₹6,500 and interior deep cleaning from ₹2,500.'),
             array('q' => 'Does YMO offer doorstep pick-up in Pune?', 'a' => 'Yes. Free pick-up and delivery is available across Baner, Wakad, Hinjewadi, Kharadi, Kothrud, Hadapsar, Magarpatta, Viman Nagar, and all neighbourhoods listed on this page.'),
-            array('q' => 'Which areas in Pune do you serve?', 'a' => 'We serve 15 Pune neighbourhoods: Baner, Wakad, Hinjewadi, Warje, Aundh, Bavdhan, Viman Nagar, Kharadi, Koregaon Park, Kothrud, Hadapsar, Magarpatta, Wagholi, Pimple Saudagar, and Kalyani Nagar.'),
+            array('q' => 'Which areas in Pune do you serve?', 'a' => 'We serve 16 Pune neighbourhoods: Baner, Wakad, Hinjewadi, Warje, Punawale, Aundh, Bavdhan, Viman Nagar, Kharadi, Koregaon Park, Kothrud, Hadapsar, Magarpatta, Wagholi, Pimple Saudagar, and Kalyani Nagar.'),
         ),
         'view'             => 'marketing/page',
     ),
@@ -256,6 +256,49 @@ $pages = array(
             array('q' => 'Is the Warje workshop the same company as YMO Hinjewadi?', 'a' => 'Yes. Both are Your Mechanic Online workshops, with the same pricing, warranty, phone number and WhatsApp updates. Warje serves south-west Pune; Hinjewadi serves the IT parks and west Pune.'),
             array('q' => 'Will I get updates while my car is being serviced?', 'a' => 'Yes. We send WhatsApp photos and videos at every stage, so you can see the work and approve any extra jobs before we do them.'),
             array('q' => 'Do you service all car brands in Warje?', 'a' => 'Yes. Maruti, Hyundai, Tata, Honda, Toyota, Kia, Mahindra, Skoda, Volkswagen and luxury brands such as BMW, Mercedes-Benz and Audi.'),
+        ),
+        'view'             => 'marketing/page',
+    ),
+    'car-servicing-in-punawale-pune' => array(
+        // Third Pune workshop (GBP "Your Mechanic Online - Punawale"): Kate Wasti Road, Koyate Nagar, Punawale, Pimpri-Chinchwad 411033 (JPCJ+Q4). Closed Tuesdays.
+        'title'            => 'Car Service & Car Garage in Punawale, Pune | YMO Workshop',
+        'meta_title'       => 'Car Service & Car Garage in Punawale, Pune | YMO Workshop',
+        'meta_description' => 'YMO car garage on Kate Wasti Road, Punawale, Pune 411033. Car service, AC, denting & repairs for Punawale, Ravet, Tathawade & Kiwale. From ₹2,499.',
+        'h1'               => 'Car Service & Car Garage in Punawale, Pune',
+        // First mobile screen: one short line (ad visitors); the full quick_answer shows below the call-back form.
+        'hero_lead'        => 'Multi-brand car service from ₹2,499. Free pick-up across Punawale, Ravet, Tathawade & Kiwale, upfront estimate on WhatsApp, pay after delivery.',
+        'hero_hide_secondary' => TRUE,
+        'intro'            => 'Our Punawale workshop is on Kate Wasti Road, Koyate Nagar (Punawale, Pimpri-Chinchwad, Pune 411033): a full multi-brand car garage for Punawale, Ravet, Tathawade, Kiwale, Mamurdi, Gahunje and Wakad. Drive in or book a free pick-up, approve an upfront estimate (complete service from ₹2,499, with a free wheel alignment or free wiper blades), and get WhatsApp photo and video updates at every stage.',
+        'body'             => '<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Our workshop in Punawale</h2>'
+            .'<p class="md-body-md mb-3">Your Mechanic Online runs a multi-brand car garage on Kate Wasti Road, Koyate Nagar, Punawale, Pimpri-Chinchwad, Pune 411033 (Plus Code JPCJ+Q4). It is our newest Pune workshop, after Hinjewadi Phase 1 and Warje, so cars from Punawale, Ravet and the Mumbai–Bangalore Highway side get a garage close to home.</p>'
+            .'<p class="md-body-md mb-3">Drive in, or book a free pick-up from your home or office. We service or repair the car at the workshop, send you WhatsApp photos and videos as the work happens, and you approve the estimate before any job starts. Every car service comes with a free wheel alignment or free wiper blades, your choice. For most bookings you pay after delivery.</p>'
+            .'<p class="md-body-md mb-3">The workshop is open 9:30 AM–8 PM every day except Tuesday.</p>'
+            .'<p class="md-body-md mb-0"><a href="https://www.google.com/maps/dir/?api=1&destination=18.6219996,73.7303064" target="_blank" rel="noopener">Get directions to our workshop</a> · Call <a href="tel:+917558783868">+91 75587 83868</a></p></div>'
+            .'<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Areas we cover from Punawale</h2>'
+            .'<h3 id="punawale-ravet" class="md-title-md mt-4 mb-2">Punawale, Ravet and Kiwale</h3>'
+            .'<p class="md-body-md mb-3">Punawale, Koyate Nagar, Ravet and Kiwale are closest to the workshop. Drive in for quick jobs such as an oil change or AC check, or book a pick-up from your society.</p>'
+            .'<h3 id="tathawade-mamurdi" class="md-title-md mt-4 mb-2">Tathawade, Mamurdi and Gahunje</h3>'
+            .'<p class="md-body-md mb-3">For Tathawade, Mamurdi, Gahunje and the Dehu Road side we collect the car from your gate and drop it back after the job, with WhatsApp updates while you get on with your day.</p>'
+            .'<h3 id="wakad" class="md-title-md mt-4 mb-2">Wakad and Dange Chowk</h3>'
+            .'<p class="md-body-md mb-3">Wakad and the Dange Chowk side can be served from Punawale or Hinjewadi, whichever gets your car back sooner.</p>'
+            .'<p class="md-body-md mb-0 mt-4">Popular in Punawale: <a href="/services/complete-car-servicing">complete car servicing</a>, <a href="/services/car-air-conditioner-servicing-in-pune">car AC repair</a>, <a href="/services/car-denting-and-painting-3000">denting and painting</a> and <a href="/services/car-brake-repair">brake repair</a>. Nearby areas: <a href="/affordable-car-servicing-in-wakad-pune">Wakad</a> and <a href="/car-servicing-in-pimple-saudagar-pune">Pimple Saudagar</a>. Hinjewadi and the IT parks are served from our <a href="/best-car-services-hinjewadi-pune">Hinjewadi workshop</a>.</p></div>',
+        'page_type'            => 'locality',
+        'city_slug'            => 'pune',
+        'locality_slug'        => 'punawale',
+        'locality_label'       => 'Punawale',
+        'title_locked'         => TRUE,
+        'updated_at'           => '2026-12-31',
+        'quick_answer'         => 'YMO has a car service workshop on Kate Wasti Road, Punawale, Pune 411033, covering Punawale, Ravet, Tathawade, Kiwale, Mamurdi, Gahunje and Wakad. Complete servicing from ₹2,499 with a free wheel alignment or free wiper blades, free pick-up and drop, WhatsApp photo updates, AC repair, denting and brakes.',
+        'og_image'             => '/assets/img/marketing/2022/03/complete-car-servicing-in-pune-1-scaled.jpg',
+        'faq'                  => array(
+            array('q' => 'Where is your car garage in Punawale?', 'a' => 'Our Punawale workshop is on Kate Wasti Road, Koyate Nagar, Punawale, Pimpri-Chinchwad, Pune 411033 (Plus Code JPCJ+Q4). You can drive in, or book a free pick-up from your home or office.'),
+            array('q' => 'What are the Punawale workshop timings?', 'a' => 'We are open 9:30 AM–8 PM every day except Tuesday. You can still call or WhatsApp us on Tuesday to book a slot.'),
+            array('q' => 'Do you pick up cars from Ravet, Tathawade and Kiwale?', 'a' => 'Yes. We pick up and drop cars across Ravet, Tathawade, Kiwale, Mamurdi and Gahunje, as well as Punawale and Wakad, at no extra charge.'),
+            array('q' => 'How much does car servicing cost in Punawale?', 'a' => 'Complete car servicing starts from ₹2,499, with a free wheel alignment or free wiper blades. AC service starts from ₹999 and denting from ₹4,500 per panel. You get an itemised estimate on WhatsApp before any work starts.'),
+            array('q' => 'Is there an offer on car servicing right now?', 'a' => 'Yes. Every car service comes with a free wheel alignment or free wiper blades, your choice. Mention it when you book on call or WhatsApp.'),
+            array('q' => 'Is the Punawale workshop the same company as YMO Hinjewadi?', 'a' => 'Yes. All are Your Mechanic Online workshops, with the same pricing, warranty, phone number and WhatsApp updates. Punawale serves Punawale, Ravet, Tathawade and Kiwale; Hinjewadi serves the IT parks and west Pune.'),
+            array('q' => 'Will I get updates while my car is being serviced?', 'a' => 'Yes. We send WhatsApp photos and videos at every stage, so you can see the work and approve any extra jobs before we do them.'),
+            array('q' => 'Do you service all car brands in Punawale?', 'a' => 'Yes. Maruti, Hyundai, Tata, Honda, Toyota, Kia, Mahindra, Skoda, Volkswagen and luxury brands such as BMW, Mercedes-Benz and Audi.'),
         ),
         'view'             => 'marketing/page',
     ),

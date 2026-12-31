@@ -6,7 +6,7 @@ Code changes align NAP in [`marketing_cities.php`](../../application/config/mark
 
 | City | Voice (GBP + calls) | WhatsApp (description/posts only) |
 |------|---------------------|-----------------------------------|
-| Pune / Hinjewadi / Warje | +91-7558783868 | +91-7744065904 |
+| Pune / Hinjewadi / Warje / Punawale | +91-7558783868 | +91-7744065904 |
 | Nashik | +91-7558303868 | +91-7744065904 |
 | Indore | +91-7744065904 | +91-7744065904 |
 
@@ -25,6 +25,15 @@ Code changes align NAP in [`marketing_cities.php`](../../application/config/mark
 - [ ] If kept separate: complete hours, services, photos, description; link website to `/car-servicing-in-warje-pune`
 - [ ] Voice phone: 7558783868
 - [ ] Site page (after deploy): `https://www.yourmechaniconline.com/car-servicing-in-warje-pune`
+
+## Punawale (new, Dec 2026)
+
+- [x] Profile created: "Your Mechanic Online - Punawale", Auto repair shop, Kate Wasti Road, Koyate Nagar, Punawale 411033 (pin 18.6219996, 73.7303064)
+- [ ] Verify (video verification on site; show YMO signage, tools and staff)
+- [ ] After verification: hours 9:30 AM–8 PM, closed Tuesday; description; services; real photos (no partner branding, no number plates)
+- [ ] After verification: website → `https://www.yourmechaniconline.com/car-servicing-in-punawale-pune`
+- [ ] Add `gbp_url` to `marketing_business.php` → `branches.punawale` and the place_id to `config/reviews.php`
+- [ ] Voice phone: 7558783868
 
 ## Nashik (incomplete)
 

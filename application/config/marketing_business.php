@@ -107,6 +107,25 @@ return array(
 
                 ),
 
+                'punawale' => array(
+
+                    'name'        => 'Punawale',
+
+                    'path'        => 'car-servicing-in-punawale-pune',
+
+                    'street'      => 'Kate Wasti Road, Koyate Nagar, Punawale, Pimpri-Chinchwad',
+
+                    'postal_code' => '411033',
+
+                    // gbp_url: add once the "Your Mechanic Online - Punawale" Business Profile is verified.
+
+                    'geo'         => array('latitude' => '18.6219996', 'longitude' => '73.7303064'), // workshop pin, plus code JPCJ+Q4 (Kate Wasti Road).
+
+                    // Open every day except Tuesday.
+                    'opening_hours' => array('days' => array('Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), 'opens' => '09:30', 'closes' => '20:00'),
+
+                ),
+
             ),
 
         ),

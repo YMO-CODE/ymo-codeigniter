@@ -209,6 +209,7 @@ if (!function_exists('marketing_pune_locality_defs')) {
             array('car-servicing-in-koregaon-park-pune', 'koregaon_park', 'Koregaon Park', 'North Main Road, Lane 5, and Osho Garden area', 'Koregaon Park owners expect quality care — YMO delivers workshop-grade service with free pick-up across KP and Kalyani Nagar.', array('Kalyani Nagar', 'Viman Nagar', 'Hadapsar')),
             array('car-servicing-in-kothrud-pune', 'kothrud', 'Kothrud', 'Paud Road, Karve Road, and Vanaz corner', 'Kothrud\'s dense traffic and hill climbs make regular servicing essential — YMO covers all of Kothrud with free pick-up.', array('Warje', 'Bavdhan', 'Aundh')),
             array('car-servicing-in-warje-pune', 'warje', 'Warje', 'Warje Bridge, Mumbai–Bangalore Highway, Karvenagar, and Chandani Chowk', 'Warje, Karvenagar and Sinhagad Road residents can drive in to our workshop at Dhayari Phata, Sinhagad Road, or book a free pick-up for periodic service, AC repair, and denting.', array('Kothrud', 'Bavdhan', 'Hinjewadi')),
+            array('car-servicing-in-punawale-pune', 'punawale', 'Punawale', 'Kate Wasti Road, Ravet, Tathawade, and the Mumbai–Bangalore Highway', 'Punawale, Ravet and Tathawade residents can drive in to our workshop on Kate Wasti Road, Punawale, or book a free pick-up for periodic service, AC repair, and denting.', array('Wakad', 'Pimple Saudagar', 'Hinjewadi')),
             array('car-servicing-in-hadapsar-pune', 'hadapsar', 'Hadapsar', 'Magarpatta Road, Solapur Road, and Hadapsar Gaothan', 'Hadapsar and Magarpatta commuters trust YMO for periodic maintenance, AC gas recharge, and brake work.', array('Magarpatta', 'Kharadi', 'Viman Nagar')),
             array('car-servicing-in-magarpatta-pune', 'magarpatta', 'Magarpatta', 'Magarpatta City, Cybercity, and Hadapsar flyover', 'Magarpatta City residents get free pick-up and transparent pricing from ₹2,499 for complete car servicing.', array('Hadapsar', 'Kharadi', 'Wagholi')),
             array('car-servicing-in-wagholi-pune', 'wagholi', 'Wagholi', 'Wagholi Chowk, Lonikand Road, and airport road belt', 'Wagholi\'s growing townships rely on YMO for full workshop capability — not just a quick home visit.', array('Kharadi', 'Hadapsar', 'Viman Nagar')),
@@ -276,7 +277,7 @@ if (!function_exists('marketing_seo_growth_pune_hub_body')) {
         $cards_html = marketing_seo_growth_neighbourhood_cards($cards);
 
         return '<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Pune neighbourhoods we serve</h2>'
-            .'<p class="md-body-md mb-4">Periodic car service, AC repair, denting, and polishing with free doorstep pick-up across 15 Pune areas — from Baner and Wakad to Warje, Kharadi, Kothrud, and Magarpatta.</p>'
+            .'<p class="md-body-md mb-4">Periodic car service, AC repair, denting, and polishing with free doorstep pick-up across 16 Pune areas — from Baner and Wakad to Warje, Punawale, Kharadi, Kothrud, and Magarpatta.</p>'
             .$cards_html
             .'</div>'
             .'<div class="ymo-content-section mb-5"><h2 class="md-headline-md mb-3">Why choose YMO in Pune?</h2>'
@@ -287,7 +288,7 @@ if (!function_exists('marketing_seo_growth_pune_hub_body')) {
             .'<div class="col-md-6 col-lg-3"><div class="md-card-elevated h-100"><span class="mi mi-xl md-icon-primary">payments</span>'
             .'<h3 class="md-title-md mt-3 mb-2">Competitive prices</h3><p class="md-body-md mb-0">Upfront estimates from ₹2,499 on servicing, denting, and polishing in Pune.</p></div></div>'
             .'<div class="col-md-6 col-lg-3"><div class="md-card-elevated h-100"><span class="mi mi-xl md-icon-primary">local_shipping</span>'
-            .'<h3 class="md-title-md mt-3 mb-2">Free pick-up &amp; drop</h3><p class="md-body-md mb-0">We collect and return your car across all 15 Pune neighbourhoods we serve.</p></div></div>'
+            .'<h3 class="md-title-md mt-3 mb-2">Free pick-up &amp; drop</h3><p class="md-body-md mb-0">We collect and return your car across all 16 Pune neighbourhoods we serve.</p></div></div>'
             .'<div class="col-md-6 col-lg-3"><div class="md-card-elevated h-100"><span class="mi mi-xl md-icon-primary">schedule</span>'
             .'<h3 class="md-title-md mt-3 mb-2">Same-day service</h3><p class="md-body-md mb-0">Most maintenance and repair jobs completed the same day you book.</p></div></div>'
             .'</div>'
