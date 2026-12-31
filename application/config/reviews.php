@@ -27,6 +27,17 @@ $config['review_workshops'] = array(
         // Customer areas that are served from Warje rather than Hinjewadi.
         'areas'    => array('warje', 'karve nagar', 'karvenagar', 'kothrud', 'sinhagad', 'narhe', 'dhayari', 'nanded', 'shivane', 'bavdhan', 'erandwane', 'vadgaon', 'ambegaon', 'katraj', 'dhankawadi', 'kirkatwadi', 'khadakwasla'),
     ),
+    'punawale' => array(
+        'label'    => 'Punawale',
+        'city'     => 'pune',
+        // Business Profile "Your Mechanic Online - Punawale" awaits verification; add its place_id then.
+        // Until then the review link falls back to a Google search (see ymo_review_google_url).
+        'place_id' => '',
+        'area'     => 'our Punawale workshop',
+        'page'     => 'car-servicing-in-punawale-pune',
+        // Customer areas that are served from Punawale rather than Hinjewadi.
+        'areas'    => array('punawale', 'ravet', 'tathawade', 'kiwale', 'mamurdi', 'gahunje', 'dehu road', 'koyate', 'kate wasti'),
+    ),
     'indore' => array(
         'label'    => 'Indore',
         'city'     => 'indore',

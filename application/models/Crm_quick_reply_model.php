@@ -19,6 +19,7 @@ class Crm_quick_reply_model extends CI_Model
         array('pickup', 'We provide free pick-up and drop {sir}. Please share your address and a convenient time.'),
         array('hinjewadi', "Our Hinjewadi workshop {sir}: Phase 1, Hinjewadi, Pune.\nLocation: https://share.google/zdztabyzbml7l1uvZ\nOpen every day, 9 AM to 8 PM (Sunday from 8:30 AM)."),
         array('warje', "Our Warje workshop {sir}: Shree Control Chowk Road, behind Kakade Laser, Dhayari Phata, Pune.\nLocation: https://share.google/lZb0ckzoHzb9NrFMV\nOpen every day, 9 AM to 8 PM."),
+        array('punawale', "Our Punawale workshop {sir}: Kate Wasti Road, Koyate Nagar, Punawale, Pune 411033.\nLocation: https://maps.google.com/?q=18.6219996,73.7303064\nOpen 9:30 AM to 8 PM, closed on Tuesday."),
         array('booked', 'Your booking is confirmed {sir}. Our team will call you before the pick-up.'),
         array('estimate', 'Sure {sir}, we will share the estimate shortly for your approval.'),
         array('ready', 'Hello {sir}, your car {car} is ready for delivery.'),
@@ -54,6 +55,10 @@ class Crm_quick_reply_model extends CI_Model
                 $this->db->insert(self::T, array('shortcut' => $d[0], 'body' => $d[1], 'sort' => ($i + 1) * 10, 'created_at' => date('Y-m-d H:i:s')));
             }
         }
+        // Dec 2026: Punawale workshop added after the table was seeded.
+        $this->db->query('INSERT IGNORE INTO `'.self::T.'` (shortcut, body, sort, created_at) VALUES (?, ?, ?, ?)', array(
+            'punawale', "Our Punawale workshop {sir}: Kate Wasti Road, Koyate Nagar, Punawale, Pune 411033.\nLocation: https://maps.google.com/?q=18.6219996,73.7303064\nOpen 9:30 AM to 8 PM, closed on Tuesday.",
+            75, date('Y-m-d H:i:s')));
         // Dec 2026: all workshops open every day. Updates only replies still using the old wording.
         foreach (array(
             ', closed on Thursday.' => '.',

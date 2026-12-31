@@ -174,7 +174,7 @@ $ago = function ($dt) {
                     </select>
                     <button class="btn btn-sm btn-primary"><span class="mi mi-sm mi-leading">send</span>Send to all</button>
                 </div>
-                <p class="small ymo-muted mt-1 mb-0">Up to 50 lines. Write a workshop name (hinjewadi, warje, indore, nashik) on a line to override the dropdown. Numbers asked in the last 30 days are skipped.</p>
+                <p class="small ymo-muted mt-1 mb-0">Up to 50 lines. Write a workshop name (hinjewadi, warje, punawale, indore, nashik) on a line to override the dropdown. Numbers asked in the last 30 days are skipped.</p>
             <?= form_close(); ?>
         </details>
         <?php endif; ?>

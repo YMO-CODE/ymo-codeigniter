@@ -29,7 +29,7 @@ if (!function_exists('ymo_review_setting')) {
 if (!function_exists('ymo_review_workshop_for')) {
     /**
      * Best guess at the workshop that served a customer, from their city/area.
-     * Pune defaults to Hinjewadi unless the area is one Warje serves.
+     * Pune defaults to Hinjewadi unless the area is one another Pune workshop serves (Warje, Punawale).
      */
     function ymo_review_workshop_for($city = '', $area = '')
     {
@@ -41,10 +41,15 @@ if (!function_exists('ymo_review_workshop_for')) {
                 return $slug;
             }
         }
-        if ($area !== '' && !empty($all['warje']['areas'])) {
-            foreach ($all['warje']['areas'] as $a) {
-                if (strpos($area, $a) !== FALSE) {
-                    return 'warje';
+        if ($area !== '') {
+            foreach ($all as $slug => $w) {
+                if ($w['city'] !== 'pune' || empty($w['areas'])) {
+                    continue;
+                }
+                foreach ($w['areas'] as $a) {
+                    if (strpos($area, $a) !== FALSE) {
+                        return $slug;
+                    }
                 }
             }
         }

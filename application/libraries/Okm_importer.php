@@ -456,6 +456,9 @@ class Okm_importer
             if (strpos($t, 'warje') !== FALSE || $t === 'pune g2') {
                 return 'warje';
             }
+            if (strpos($t, 'punawale') !== FALSE || strpos($t, 'auto advisor') !== FALSE) {
+                return 'punawale';
+            }
             if ($t === 'pune g1') {
                 return 'hinjewadi';
             }
