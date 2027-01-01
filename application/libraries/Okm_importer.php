@@ -34,6 +34,7 @@ class Okm_importer
     protected $now;
     /** OkMechanic RO numbers to leave out (storage/import/okm/skip.txt), upper-case. */
     protected $skip = array();
+    protected $refresh = FALSE;
     /** Possible same job in both systems: list of text lines for the report. */
     public $duplicates = array();
 
@@ -108,6 +109,12 @@ class Okm_importer
                 $this->skip[$r] = TRUE;
             }
         }
+    }
+
+    /** TRUE: also update job cards imported earlier that changed in OkMechanic since. */
+    public function set_refresh($on)
+    {
+        $this->refresh = (bool) $on;
     }
 
     public function run(array $main, array $details, $apply)
@@ -469,7 +476,8 @@ class Okm_importer
     protected function _work_order(array $d, array $row)
     {
         $okm_id = (string) $d['repairorder_id'];
-        if ($this->_mapped('work_order', $okm_id)) {
+        $crm_id = $this->_mapped('work_order', $okm_id);
+        if ($crm_id && !($this->refresh && $this->_refresh_old($okm_id, (int) $crm_id, $d))) {
             $this->_inc('work_orders_already_imported');
             return;
         }
@@ -644,6 +652,98 @@ class Okm_importer
         $this->_arc('work_order', $okm_id, $ro, trim(($ci['name'] ?? '').' · '.($vi['vehicle_plate_number'] ?? '')),
             self::STATUS[(string) $d['repairorder_status']] ?? (string) $d['repairorder_status'], $okm_total,
             substr($created, 0, 10), $wo_id, $user_id, $d);
+    }
+
+    /**
+     * A job card imported earlier: bring over what changed in OkMechanic since.
+     * Returns TRUE when the old CRM copy was retired and the job card should be imported again.
+     */
+    protected function _refresh_old($okm_id, $crm_id, array $d)
+    {
+        if ($crm_id <= 0) {
+            return FALSE;
+        }
+        $wo = $this->db->where('id', $crm_id)->get('crm_work_orders')->row_array();
+        $arc = $this->db->select('status, amount')->where('entity', 'work_order')->where('okm_id', (string) $okm_id)->get(self::ARC)->row_array();
+        if (!$wo || !$arc) {
+            return FALSE;
+        }
+        $status = self::STATUS[(string) ($d['repairorder_status'] ?? '')] ?? (string) ($d['repairorder_status'] ?? '');
+        $total = $this->_money($d['total_amount'] ?? 0);
+        $changed = $arc['status'] !== $status || abs((float) $arc['amount'] - $total) >= 1;
+        $new_pay = array();
+        foreach ((array) ($d['payment_transaction_list'] ?? array()) as $p) {
+            $k = (string) ($p['repairorder_transaction_id'] ?? '');
+            if ($k !== '' && !$this->_mapped('payment', $k) && $this->_money($p['amount'] ?? 0) != 0) {
+                $new_pay[] = $p;
+            }
+        }
+        if (!$changed && !$new_pay) {
+            return FALSE;
+        }
+        $ro = $wo['ro_number'];
+        $types = array_column($this->db->select('type')->distinct()->where('work_order_id', $crm_id)
+            ->get('crm_work_order_events')->result_array(), 'type');
+        $worked = array_diff($types, array('imported', 'status', 'deleted'));
+
+        if (!$changed || ($worked && empty($wo['deleted_at']))) {
+            if ($changed) {
+                $this->_note($ro.' changed in OkMechanic but was also worked on in the CRM: left as it is (only new payments added). Please check it.');
+                $this->_inc('work_orders_changed_left_alone');
+            }
+            $inv = $this->db->select('id')->where('work_order_id', $crm_id)->where('cancelled_at IS NULL', NULL, FALSE)
+                ->order_by('id', 'DESC')->get('crm_invoices')->row_array();
+            $inv_id = $inv ? (int) $inv['id'] : NULL;
+            $before = $this->stats['payments_added'] ?? 0;
+            foreach ($new_pay as $p) {
+                $this->_payment($p, $crm_id, $inv_id, $wo['user_id'], $this->now);
+            }
+            $n = ($this->stats['payments_added'] ?? 0) - $before;
+            if ($inv_id) {
+                $this->CI->crm_billing_model->recalc($inv_id);
+            }
+            if ($n) {
+                $this->_inc('refresh_jobs_with_new_payments');
+                $this->_note($ro.': '.$n.' new payment(s) from OkMechanic added.');
+            }
+            return FALSE;
+        }
+
+        // Retire the old copy (kept, deleted, as RO…-old) and import the current job card afresh.
+        $now = $this->now;
+        $new_ro = substr($ro, -4) === '-old' ? $ro : $ro.'-old';
+        $upd = array('ro_number' => $new_ro);
+        if (empty($wo['deleted_at'])) {
+            $upd['deleted_at'] = $now;
+        }
+        $this->db->where('id', $crm_id)->update('crm_work_orders', $upd);
+        foreach ($this->db->where('work_order_id', $crm_id)->get('crm_invoices')->result_array() as $i) {
+            $iu = array('invoice_number' => substr($i['invoice_number'], -4) === '-old' ? $i['invoice_number'] : $i['invoice_number'].'-old');
+            if (empty($i['cancelled_at'])) {
+                $iu['cancelled_at'] = $now;
+                $iu['cancel_reason'] = 'Replaced by the current copy from OkMechanic';
+            }
+            $this->db->where('id', $i['id'])->update('crm_invoices', $iu);
+        }
+        // Its OkMechanic payments come in again with the fresh copy.
+        $pids = array_column($this->db->select('id')->where('work_order_id', $crm_id)->where('source', 'okmechanic')
+            ->where('voided_at IS NULL', NULL, FALSE)->get('crm_payments')->result_array(), 'id');
+        if ($pids) {
+            $this->db->where_in('id', $pids)->update('crm_payments', array('voided_at' => $now));
+            $this->db->where('entity', 'payment')->where_in('crm_id', $pids)->delete(self::MAP);
+        }
+        $manual = $this->db->select('COALESCE(SUM(amount),0) s', FALSE)->where('work_order_id', $crm_id)
+            ->where('source !=', 'okmechanic')->where('voided_at IS NULL', NULL, FALSE)->get('crm_payments')->row()->s;
+        $this->db->insert('crm_work_order_events', array(
+            'work_order_id' => $crm_id, 'type' => 'deleted',
+            'detail' => 'Replaced by the current copy from OkMechanic (import '.substr($now, 0, 10).')', 'created_at' => $now,
+        ));
+        $this->db->where('entity', 'work_order')->where('okm_id', (string) $okm_id)->delete(self::MAP);
+        $this->_inc('work_orders_refreshed');
+        $this->_note($ro.' changed in OkMechanic ('.$arc['status'].' '.number_format((float) $arc['amount']).' → '.$status.' '
+            .number_format($total).'): imported again; old CRM copy kept, deleted, as '.$new_ro.'.'
+            .($manual > 0 ? ' It also had Rs '.number_format($manual).' recorded in the CRM by hand — check it is not counted twice.' : ''));
+        return TRUE;
     }
 
     protected function _line($type, $name, $remark, $qty, $rate, $disc, $tax_pct, $tax_type, $subtotal, $total, $work_status, $date, $fallback)

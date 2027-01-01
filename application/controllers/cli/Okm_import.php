@@ -39,6 +39,25 @@ class Okm_import extends CI_Controller
     }
 
     /**
+     * Like preview/apply, and also brings over job cards imported before that changed in OkMechanic since
+     * (new payments, or a new status / total, e.g. an open job that was later invoiced).
+     *   php index.php cli/okm_import refresh [name]          dry run
+     *   php index.php cli/okm_import refresh [name] apply    save
+     * A changed job card whose CRM copy nobody worked on (or that was deleted in the CRM) is imported again
+     * and the old copy is kept, deleted, as RO…-old. One that was worked on in the CRM only gets its new payments.
+     */
+    public function refresh($file = '', $mode = '')
+    {
+        if ($file === 'apply') {
+            list($file, $mode) = array('', 'apply');
+        }
+        $this->refresh = TRUE;
+        $this->_go($file, $mode === 'apply');
+    }
+
+    protected $refresh = FALSE;
+
+    /**
      * Fill the Service advisor on imported job cards from the OkMechanic advisor name.
      *   php index.php cli/okm_import advisors          preview
      *   php index.php cli/okm_import advisors apply    save
@@ -204,6 +223,7 @@ class Okm_import extends CI_Controller
             $this->okm_importer->set_skip($lines);
             echo 'Skip list: '.count(array_filter(array_map('trim', $lines)))." RO number(s) from {$skip_file}\n";
         }
+        $this->okm_importer->set_refresh($this->refresh);
         list($stats, $notes) = $this->okm_importer->run($data['main'], $data['workorder_details'], $apply);
 
         ksort($stats);
